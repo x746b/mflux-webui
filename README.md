@@ -178,6 +178,9 @@ Login and bearer-key authentication share failed-attempt throttling. Requests ex
 
 ### Development
 
+For maintainer context, start with the [handover history](history_log.md) and
+[repository instructions](AGENTS.md).
+
 ```bash
 git clone https://github.com/x746b/mflux-webui
 cd mflux-webui
