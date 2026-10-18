@@ -1,6 +1,7 @@
 import sys
 
 import pytest
+from PIL import Image
 
 from mflux.web.x746b_ui.adapters import ADAPTERS
 from mflux.web.x746b_ui.invocation import Invocation, InvocationError
@@ -36,13 +37,23 @@ def test_every_adapter_has_a_full_schema(schema, command):
     assert spec["models"], "the model picker needs at least one built-in model"
 
 
+# Commands that cannot run from a prompt alone, with the minimal image inputs they need.
+REQUIRED_IMAGES = {
+    "mflux-generate-flux3-edit": {"references": ["input.png"]},
+    "mflux-generate-qwen-2.1-controlnet": {"image_inputs": {"--controlnet-image-path": "input.png"}},
+    "mflux-generate-krea2-controlnet": {"image_inputs": {"--depth-image-path": "input.png"}},
+}
+
+
 @pytest.mark.parametrize("command", list(ADAPTERS))
 def test_builtin_models_are_accepted_by_their_command(schema, guard, tmp_path, command):
+    Image.new("RGB", (64, 64)).save(tmp_path / "out/.uploads/input.png")
     for model in schema.command(command)["models"]:
         payload = {
             "command": command,
             "model": {"source": "builtin", "value": model["name"]},
             "options": {"--prompt": "x"},
+            **REQUIRED_IMAGES.get(command, {}),
         }
         build(payload, guard, schema, tmp_path).validate()
 

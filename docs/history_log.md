@@ -6,6 +6,8 @@ execution and [compatibility](compatibility.md) records package boundaries and c
 
 ## Current state
 
+- `mflux-webui-uno 0.2.3` (mflux 0.23) was released on 2026-10-18; see the
+  section below and [compatibility](compatibility.md) for what was validated.
 - `mflux-webui-uno 0.2.2` was published on PyPI on 2026-10-11. The executable is
   `mflux-webui`, and its namespace is `mflux.web.x746b_ui`.
 - Core dependency: `mflux>=0.22.0,<0.23.0`, with `0.22.0` in `uv.lock`. There is no
@@ -25,6 +27,45 @@ execution and [compatibility](compatibility.md) records package boundaries and c
   runtime code. Preserve the published assets and tag.
 - The deployment was reported working after installation and a restart from a
   valid directory. No runtime fix was needed for the incident described below.
+
+## mflux 0.23 update on 2026-10-18 (0.2.3)
+
+The core range moved to `mflux>=0.23.0,<0.24.0`; existing
+commands needed no API changes. Added commands: `mflux-generate-flux3`,
+`mflux-generate-flux3-edit`, `mflux-generate-qwen-2.1-controlnet` and
+`mflux-generate-krea2-controlnet` (fourteen in total). `qwen-image-2.1-turbo` is a
+built-in model for Qwen 2.1 text-to-image and editing, and the Turbo ControlNet for
+the Qwen ControlNet command.
+
+Decisions:
+
+- Turbo rules (8-step default unless `--steps` was sent, guidance 1, no
+  `viggle_turbo`) are mirrored in `validate_qwen21_turbo`, because upstream's
+  `check_args` reads `sys.argv` through the parser. `qwen21_turbo` is hidden from
+  scheduler choices; upstream maps `linear` to it for Turbo checkpoints.
+- ControlNet, depth, inpaint-source and mask images use a generic `image_inputs`
+  mechanism: per-adapter whitelisted flags filled only from re-encoded uploads.
+  `--controlnet-path` and `--save-depth-map` are blocked (the UI does not register
+  the depth-saver callback).
+- Krea 2 ControlNet strength is applied at load, so it is in the cache key via
+  `load_args`; the Qwen ControlNet strength is per generation and is not.
+- `mflux-generate` rejects FLUX 3 names like upstream's CLI.
+- A local FLUX 3 Base folder must set `--base-model flux3-image-klein-base`; the
+  folder name `black-forest-labs_flux-3-image-klein-base` is not inferred as Base.
+
+- Local folders are recognized by mflux aliases in the folder name (`flux3-klein`,
+  `flux3-klein-base`, `Qwen-Image-2.1-Turbo`); Hugging Face names like
+  `flux-3-image-klein` are not. The Qwen ControlNet command never infers Turbo from a
+  folder name, so the adapter refuses a Turbo-looking folder without
+  `--base-model qwen-image-2.1-turbo-controlnet-union`.
+- Pillow is capped below 13: Pillow 13.0.0 imports `numbers._IntegralLike`, which
+  Python 3.14.3 lacks, so a fresh unlocked install failed on import. mflux 0.23 does
+  not bound Pillow itself. Revisit the cap when a 13.x release works on 3.14.
+- Also in 0.2.3: the local model list skips folders that are a `--lora-dir`; the
+  gallery has multi-select delete (Shift+click ranges) and the viewer's Close
+  button sits with the other actions.
+
+See [compatibility](compatibility.md) for which checks ran.
 
 ## Release work completed on 2026-10-11
 

@@ -239,6 +239,7 @@ class JobRunner:
             if image.get("upload"):
                 uploads.add(str(image["upload"]))
             uploads.update((job.payload or {}).get("references") or [])
+            uploads.update(((job.payload or {}).get("image_inputs") or {}).values())
         return uploads
 
     def request_unload(self) -> bool:

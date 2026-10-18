@@ -5,11 +5,18 @@
 <div class="gallery-header">
   <h1>Gallery</h1>
   <span id="gallery-count" class="muted"></span>
+  <div class="gallery-tools">
+    <div id="selection-tools" class="gallery-tools" hidden>
+      <span id="selection-count" class="muted" aria-live="polite"></span>
+      <button type="button" id="select-all" class="ghost small">Select all</button>
+      <button type="button" id="delete-selected" class="ghost small danger" disabled>Delete selected</button>
+    </div>
+    <button type="button" id="select-toggle" class="ghost small" aria-pressed="false">Select</button>
+  </div>
 </div>
 <div id="gallery-grid" class="gallery-grid"></div>
 <div class="center"><button id="gallery-more" class="ghost" hidden>Load more</button></div>
 <dialog id="viewer" class="viewer">
-  <form method="dialog" class="viewer-close"><button class="ghost small" aria-label="Close">Close</button></form>
   <img id="viewer-image" alt="">
   <div class="viewer-side">
     <p id="viewer-prompt" class="viewer-prompt"></p>
@@ -18,6 +25,7 @@
       <button id="viewer-reuse" class="primary small">Reuse settings</button>
       <a id="viewer-download" class="button ghost small" download>Download</a>
       <button id="viewer-delete" class="ghost small danger">Delete</button>
+      <button id="viewer-close" class="ghost small" title="Close (Esc)">Close</button>
     </div>
   </div>
 </dialog>

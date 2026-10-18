@@ -252,6 +252,17 @@ button.danger { color: var(--danger); }
 .state.cancelled { color: var(--muted); }
 
 .gallery-header { display: flex; align-items: baseline; gap: 12px; margin-bottom: 16px; }
+.gallery-tools { display: flex; align-items: center; gap: 8px; margin-left: auto; }
+.gallery-grid.selecting .gallery-card img { transform: none; }
+.gallery-card .select-mark {
+  position: absolute; top: 8px; left: 8px; width: 24px; height: 24px; border-radius: 50%;
+  border: 2px solid #fff; background: rgba(0, 0, 0, 0.35); color: #fff; font-size: 14px; line-height: 20px;
+  display: none; box-shadow: 0 1px 3px rgba(0, 0, 0, 0.4);
+}
+.gallery-grid.selecting .gallery-card .select-mark { display: block; }
+.gallery-card.selected { outline: 3px solid var(--accent); outline-offset: -3px; }
+.gallery-card.selected .select-mark { background: var(--accent); border-color: var(--accent); }
+.gallery-card.selected img { opacity: 0.8; }
 .gallery-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 12px; }
 .gallery-card { position: relative; border-radius: var(--radius); overflow: hidden; background: var(--surface-2); aspect-ratio: 1; cursor: pointer; border: 1px solid var(--border); padding: 0; }
 .gallery-card img { width: 100%; height: 100%; object-fit: cover; display: block; transition: transform 0.25s; }
@@ -269,8 +280,7 @@ button.danger { color: var(--danger); }
 .viewer::backdrop { background: rgba(0, 0, 0, 0.6); backdrop-filter: blur(3px); }
 .viewer img { width: 100%; max-height: 88vh; object-fit: contain; background: var(--surface-2); display: block; }
 .viewer-side { padding: 20px; overflow: auto; max-height: 88vh; }
-.viewer-close { position: absolute; top: 8px; right: 8px; }
-.viewer-prompt { font-size: 15px; margin-top: 16px; white-space: pre-wrap; }
+.viewer-prompt { font-size: 15px; margin-top: 0; white-space: pre-wrap; }
 .meta-list { display: grid; grid-template-columns: auto 1fr; gap: 4px 12px; font-size: 12px; }
 .meta-list dt { color: var(--muted); }
 .meta-list dd { margin: 0; word-break: break-all; }

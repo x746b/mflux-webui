@@ -4,7 +4,7 @@ The `mflux-webui-uno` distribution supplies the `mflux-webui` command, which run
 one Python server process. The browser sends JSON requests to
 FastAPI, and a dedicated worker thread calls upstream mflux to generate images.
 The UI package lives under `mflux.web.x746b_ui`; the inference implementation comes
-from the separately installed PyPI `mflux 0.22.x` dependency.
+from the separately installed PyPI `mflux 0.23.x` dependency.
 
 ## The short version
 
@@ -99,7 +99,7 @@ routes; there are no separate `APIRouter` objects in the current implementation.
 | `/api/session`, `/api/login`, `/api/logout`, `/api/setup` | Session and authentication handling |
 | `/api/commands`, `/api/commands/progress` | Form definitions and startup discovery progress |
 | `/api/validate`, `/api/generate` | Validate settings or queue generation |
-| `/api/uploads` | Validate and re-encode reference/init images |
+| `/api/uploads` | Validate and re-encode init, reference, ControlNet, depth and mask images |
 | `/api/jobs/*`, `/api/status` | Job state, events, previews, cancellation and worker status |
 | `/api/gallery`, `/api/images/*` | Saved images and metadata |
 | `/api/chat/config`, `/api/chat` | Assistant configuration status and streamed replies |
@@ -176,11 +176,14 @@ generates each seed, saves results, and handles cancellation at generation
 checkpoints. With `--cache-size 0`, the model is released after the job.
 
 [`adapters.py`](../src/mflux/web/x746b_ui/adapters.py) bridges each supported command
-to upstream Python APIs. Six commands use `SharedCommandAdapter`, delegating model
-loading and generation to upstream shared command specs: Qwen Image, Z-Image,
-Z-Image Turbo, Krea 2, ERNIE-Image, and ERNIE-Image Turbo. The four remaining
-commands—FLUX.1, FLUX.2, Qwen Image 2.1, and Qwen Image 2.1 editing—use explicit
-adapters around the relevant model APIs. This keeps the UI's cache and worker
+to upstream Python APIs. Eight of the fourteen commands use `SharedCommandAdapter`,
+delegating model loading and generation to upstream shared command specs: Qwen
+Image, Qwen Image 2.1 ControlNet, Z-Image, Z-Image Turbo, Krea 2, Krea 2 ControlNet,
+ERNIE-Image, and ERNIE-Image Turbo. The remaining six—FLUX.1, FLUX.2, FLUX 3,
+FLUX 3 editing, Qwen Image 2.1, and Qwen Image 2.1 editing—use explicit adapters
+around the relevant model APIs. Upstream checks that read `sys.argv` through the
+parser, such as the Qwen-Image-2.1-Turbo step, guidance and scheduler rules, are
+mirrored in the adapters using the flags the browser actually sent. This keeps the UI's cache and worker
 lifecycle while using shared upstream orchestration where available. Generation
 does not launch an `mflux-generate-*` shell process.
 
@@ -190,9 +193,14 @@ using `shlex.join()`. It represents the job's settings for copying into a termin
 uses upstream's `--make-conf` option for saved configuration. Metadata options are
 server-owned and cannot be overridden in a browser request.
 
-Qwen editing accepts uploaded reference images and text-based `--auto-mask`.
-Manual mask uploads are not implemented, so the UI blocks `--mask-image` rather
-than accepting arbitrary local filesystem paths.
+Qwen and FLUX 3 editing accept uploaded reference images; Qwen editing also takes
+text-based `--auto-mask`. Single-image path options are never form fields. An
+adapter lists the ones it takes in `image_inputs` (the ControlNet image, Krea's
+source photo and depth map, Qwen's inpaint source and mask); the schema exposes
+them as upload slots, and `Invocation` accepts only upload ids for exactly those
+flags. Qwen editing has no such slot, so its `--mask-image` stays blocked.
+Options the model consumes at load time, such as the Krea 2 ControlNet strength,
+are listed in the adapter's `load_args` and become part of the model cache key.
 
 ## Results and prompt assistance
 

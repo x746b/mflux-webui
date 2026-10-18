@@ -2,14 +2,17 @@
 
 ## Core baseline
 
-`mflux-webui-uno 0.2.2` requires `mflux>=0.22.0,<0.23.0` from PyPI. The
-lockfile resolves `mflux 0.22.0`. There is no Git source override, and wheel
+`mflux-webui-uno 0.2.3` requires `mflux>=0.23.0,<0.24.0` from PyPI. The
+lockfile resolves `mflux 0.23.0`. There is no Git source override, and wheel
 metadata declares the same registry dependency. No code or dependency is taken
 from the `x746b/mflux` fork at installation time.
 
-Upstream 0.22.0 includes Qwen Image 2.1 editing and the parent namespace extension
-needed by editable installations. Its Qwen editing implementation lives under
-`models/qwen21/variants/edit/`; the UI uses that API and the current latent creator.
+Upstream 0.23.0 adds FLUX 3 Image Klein (`models/flux3/`), Qwen-Image-2.1-Turbo
+(`Qwen21TurboScheduler`), and the Krea 2 depth ControlNet. The Qwen editing
+implementation remains under `models/qwen21/variants/edit/`. Built-in models now
+load from pinned Hugging Face commits; a cache from another commit needs one online
+run. Image saving now raises when the PNG cannot be written, which the UI reports as
+a failed job.
 Startup checks the core's release series and required files without loading model
 weights. An incompatible or incomplete installation produces an error with
 registry installation instructions.
@@ -34,7 +37,33 @@ The package compatibility tests cover bundled assets, the renamed distribution's
 console entry point, the installed core's required files, actionable errors for
 missing or unsupported core versions, and preserved data locations.
 
-Validation against the registry `mflux 0.22.0` core includes:
+Validation of 0.2.3 against the registry `mflux 0.23.0` core, completed so far:
+
+- The full automated suite: 476 tests and 19 subtests, including model-free
+  contract tests for the four new commands, Qwen-Image-2.1-Turbo validation, the
+  hidden internal `qwen21_turbo` schedule, upload-only image inputs, and cache keys
+  for load-time ControlNet strength.
+- Ruff lint and formatting checks.
+- Browser smoke checks against the source installation covering all fourteen
+  command schemas, the Input images slots (upload, validation through
+  `/api/validate`, removal, hiding on command switch), the FLUX 3 reference hint,
+  prompt chat (mocked), provider preferences, and the gallery.
+
+- Real generation on an M5 Max (128 GB) with local weights, from the source
+  installation. Confirmed by saved images and sidecars: FLUX 3 Base text-to-image
+  (1024², 50 steps, guidance 3.5, about 101 s, 21.9 GB peak), FLUX 3 distilled
+  text-to-image, Qwen-Image-2.1-Turbo text-to-image, the Qwen-Image-2.1-Turbo
+  ControlNet with an uploaded control image, Krea 2 and Z-Image Turbo. Reported
+  as passing by the maintainer without a retained output: FLUX 3 distilled editing
+  and the Krea 2 depth ControlNet with a source photo (Depth Pro estimation).
+- Wheel and sdist builds, strict Twine metadata checks, and a fresh non-editable
+  wheel installation resolving `mflux 0.23.0` from the registry.
+
+Not exercised with real weights for 0.2.3: Qwen-Image-2.1 base text-to-image and
+editing, the base (non-Turbo) Qwen ControlNet and its inpainting mode, FLUX.1,
+FLUX.2, Qwen Image, Z-Image (base) and ERNIE-Image.
+
+Validation of 0.2.2 against the registry `mflux 0.22.0` core included:
 
 - The full automated suite, plus focused compatibility checks for stable releases,
   prereleases, development snapshots, and missing installations.

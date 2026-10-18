@@ -67,7 +67,8 @@ class PathGuard:
             found.extend(
                 {"name": child.name, "path": str(child)}
                 for child in sorted(root.iterdir())
-                if child.is_dir() and not child.name.startswith(".")
+                # A LoRA directory kept inside a models directory is not a checkpoint.
+                if child.is_dir() and not child.name.startswith(".") and child.resolve() not in self.lora_dirs
             )
         return found
 

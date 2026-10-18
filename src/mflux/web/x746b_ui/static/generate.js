@@ -27,7 +27,7 @@
   const $ = (id) => document.getElementById(id);
   const { el } = MF;
 
-  const state = { commands: [], localModels: [], localLoras: [], command: null, upload: null, references: [], uploading: false, uploadEpoch: 0, activeJob: null, source: null, lastSeq: -1 };
+  const state = { commands: [], localModels: [], localLoras: [], command: null, upload: null, references: [], imageInputs: {}, uploadingInput: null, uploading: false, uploadEpoch: 0, activeJob: null, source: null, lastSeq: -1 };
 
   function storage(action, key, value) {
     try {
@@ -55,6 +55,8 @@
 
   function renderCommand(name) {
     const spec = commandSpec(name);
+    // Inputs mean different things per command (a source photo here, an inpaint source there).
+    if (state.command && state.command.command !== name) clearImageInputs();
     state.command = spec;
     $("command").value = name;
     $("command-description").textContent = spec.description || "";
@@ -77,6 +79,9 @@
     const hasLora = spec.fields.some((f) => f.flag === "--lora");
     $("img2img-section").hidden = !hasImage;
     $("references-section").hidden = !spec.fields.some((f) => f.flag === "--image-paths");
+    $("references-hint").textContent = `Add up to ${spec.max_references} images, in order. ${spec.reference_hint || ""}`;
+    renderReferences();
+    renderImageInputs();
     $("lora-section").hidden = !hasLora;
     $("lora-rows").replaceChildren();
     $("lora-options").replaceChildren(...state.localLoras.map((l) => el("option", { value: l.label })));
@@ -276,6 +281,9 @@
       loras: $("lora-section").hidden ? [] : loras,
       image: state.upload && !$("img2img-section").hidden ? { upload: state.upload, strength: Number($("init-strength").value) } : null,
       references: $("references-section").hidden ? [] : state.references.map((ref) => ref.id),
+      image_inputs: Object.fromEntries((state.command.image_inputs || [])
+        .filter((input) => state.imageInputs[input.flag])
+        .map((input) => [input.flag, state.imageInputs[input.flag].id])),
       preview_every: Number($("preview-every").value),
     };
   }
@@ -301,6 +309,7 @@
     const payload = collectPayload();
     delete payload.image;
     delete payload.references;
+    delete payload.image_inputs;
     storage("set", `${STORAGE_PREFIX}form:${payload.command}`, payload);
     storage("set", LAST_COMMAND_KEY, payload.command);
   }
@@ -381,7 +390,64 @@
         renderReferences();
       } }),
     )));
-    $("references-note").textContent = state.references.length ? `${state.references.length} / 10` : "";
+    $("references-note").textContent = state.references.length ? `${state.references.length} / ${state.command?.max_references}` : "";
+  }
+
+  // ---------- input images (ControlNet, depth, inpainting) ----------
+
+  async function uploadImageInput(flag, file) {
+    if (!file || state.uploading) return;
+    const epoch = state.uploadEpoch;
+    state.uploading = true;
+    state.uploadingInput = flag;
+    renderImageInputs();
+    showError("");
+    try {
+      const result = await postUpload(file);
+      if (epoch === state.uploadEpoch) setImageInput(flag, { id: result.id, name: file.name, url: URL.createObjectURL(file) });
+    } catch (exc) {
+      showError(exc.message);
+    } finally {
+      state.uploading = false;
+      state.uploadingInput = null;
+      renderImageInputs();
+    }
+  }
+
+  function setImageInput(flag, value) {
+    if (state.imageInputs[flag]) URL.revokeObjectURL(state.imageInputs[flag].url);
+    if (value) state.imageInputs[flag] = value;
+    else delete state.imageInputs[flag];
+    renderImageInputs();
+  }
+
+  function clearImageInputs() {
+    Object.values(state.imageInputs).forEach((input) => URL.revokeObjectURL(input.url));
+    state.imageInputs = {};
+  }
+
+  function renderImageInputs() {
+    const inputs = state.command?.image_inputs || [];
+    $("image-inputs-section").hidden = !inputs.length;
+    $("image-inputs").replaceChildren(...inputs.map((input) => {
+      const current = state.imageInputs[input.flag];
+      const text = state.uploadingInput === input.flag ? "Uploading…" : "Drop an image or click to choose";
+      const zone = el("label", { class: "dropzone" },
+        el("input", { type: "file", accept: "image/png,image/jpeg,image/webp", "aria-label": input.label, onchange: (e) => uploadImageInput(input.flag, e.target.files[0]) }),
+        current ? el("img", { src: current.url, alt: current.name, title: current.name }) : el("span", { text }),
+      );
+      zone.addEventListener("dragover", (e) => { e.preventDefault(); zone.classList.add("drag"); });
+      zone.addEventListener("dragleave", () => zone.classList.remove("drag"));
+      zone.addEventListener("drop", (e) => { e.preventDefault(); zone.classList.remove("drag"); uploadImageInput(input.flag, e.dataTransfer.files[0]); });
+      return el("div", { class: "field", "data-image-input": input.flag },
+        el("span", { class: "label", text: input.label }),
+        zone,
+        current ? el("button", { type: "button", class: "ghost small", text: "Remove", "aria-label": `Remove ${input.label.toLowerCase()}`, onclick: () => setImageInput(input.flag, null) }) : null,
+        input.help ? el("small", { class: "hint", text: input.help }) : null,
+      );
+    }));
+    const count = inputs.filter((input) => state.imageInputs[input.flag]).length;
+    $("image-inputs-note").textContent = count ? `${count} set` : "";
   }
 
   function clearUploads() {
@@ -391,6 +457,8 @@
     state.references = [];
     renderReferences();
     $("reference-images").value = "";
+    clearImageInputs();
+    renderImageInputs();
   }
 
   // ---------- jobs ----------

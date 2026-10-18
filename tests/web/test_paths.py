@@ -75,3 +75,10 @@ def test_upload_lookup(guard):
 def test_listing(guard):
     assert [m["name"] for m in guard.list_local_models()] == ["qwen"]
     assert [lora["name"] for lora in guard.list_local_loras()] == ["sub/style.safetensors"]
+
+
+def test_lora_dir_inside_models_dir_is_not_listed_as_a_model(tmp_path):
+    (tmp_path / "models/qwen").mkdir(parents=True)
+    (tmp_path / "models/_LoRAs_").mkdir()
+    guard = PathGuard(tmp_path / "out", tmp_path / "out/.uploads", [tmp_path / "models"], [tmp_path / "models/_LoRAs_"])
+    assert [m["name"] for m in guard.list_local_models()] == ["qwen"]

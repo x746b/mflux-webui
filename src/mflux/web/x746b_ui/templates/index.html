@@ -81,12 +81,17 @@
 
   <details class="field-group collapsible" id="references-section" hidden open>
     <summary>Reference images <span class="summary-note" id="references-note"></span></summary>
-    <small class="hint">Add up to 10 images, in order. Refer to them as “image 1”, “image 2”, etc. in your prompt. Leave width and height empty to use the last reference's aspect ratio.</small>
+    <small class="hint" id="references-hint"></small>
     <label class="dropzone" id="references-dropzone">
       <input type="file" id="reference-images" accept="image/png,image/jpeg,image/webp" multiple>
       <span id="references-upload-text">Drop images or click to choose</span>
     </label>
     <div id="reference-list" class="reference-list"></div>
+  </details>
+
+  <details class="field-group collapsible" id="image-inputs-section" hidden open>
+    <summary>Input images <span class="summary-note" id="image-inputs-note"></span></summary>
+    <div id="image-inputs" class="grid-2"></div>
   </details>
 
   <details class="field-group collapsible">

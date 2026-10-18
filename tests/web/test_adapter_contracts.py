@@ -28,7 +28,9 @@ def test_shared_commands_delegate_without_owning_model_lifecycle(adapter, monkey
     args = parsed(adapter.command)
     model = object()
     command = adapter.core_command()
-    monkeypatch.setattr(command, "validate", lambda value: calls.append(("validate", value)))
+    # Some cores return the resolved model config from validate; a non-Turbo one is enough here.
+    config = SimpleNamespace(model_name="example", base_model=None)
+    monkeypatch.setattr(command, "validate", lambda value: calls.append(("validate", value)) or config)
     monkeypatch.setattr(command, "load", lambda value: calls.append(("load", value)) or model)
     monkeypatch.setattr(command, "generate", lambda *values: calls.append(("generate", *values)) or "image")
     adapter.validate(args)

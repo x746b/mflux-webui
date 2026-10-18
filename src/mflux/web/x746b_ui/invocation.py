@@ -44,6 +44,7 @@ class Invocation:
         "--step-cache-ratio": (0, 1),
         "--step-cache-threshold": (0, 1e6),
         "--verify-retries": (0, 3),
+        "--controlnet-strength": (0, 2),
     }
     MAX_DIMENSION = 8192
     MAX_SCALE = 8.0
@@ -75,6 +76,7 @@ class Invocation:
         argv.extend(Invocation._seed_tokens(payload.get("seeds"), provided))
         argv.extend(Invocation._image_tokens(payload.get("image"), guard, fields, provided))
         argv.extend(Invocation._reference_tokens(payload.get("references"), guard, fields, provided, adapter))
+        argv.extend(Invocation._image_input_tokens(payload.get("image_inputs"), guard, provided, adapter))
         lora_argv = Invocation._lora_tokens(payload.get("loras"), guard, fields, provided)
 
         prompt = options.get("--prompt")
@@ -289,6 +291,26 @@ class Invocation:
                 raise InvocationError(str(exc)) from exc
         provided.add("--image-paths")
         return ["--image-paths", *paths]
+
+    @staticmethod
+    def _image_input_tokens(inputs, guard: PathGuard, provided: set[str], adapter) -> list[str]:
+        if not inputs:
+            return []
+        if not isinstance(inputs, dict):
+            raise InvocationError("image_inputs must map flags to upload ids")
+        tokens = []
+        for flag, upload_id in inputs.items():
+            if flag not in adapter.image_inputs:
+                raise InvocationError(f"This command does not take {flag}")
+            if not isinstance(upload_id, str):
+                raise InvocationError(f"{flag} must be an upload id")
+            try:
+                path = guard.upload_file(upload_id)
+            except PathRejected as exc:
+                raise InvocationError(str(exc)) from exc
+            tokens.append(f"{flag}={path}")
+            provided.add(flag)
+        return tokens
 
     @staticmethod
     def _lora_tokens(loras, guard: PathGuard, fields: dict, provided: set[str]) -> list[str]:

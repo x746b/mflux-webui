@@ -20,6 +20,10 @@ class FormSchema:
             "--lora-style",
             "--image-path",
             "--mask-image",
+            "--depth-image-path",
+            "--controlnet-image-path",
+            "--controlnet-path",
+            "--save-depth-map",
             "--image-strength",
             "--output",
             "--stepwise-image-output-dir",
@@ -56,6 +60,7 @@ class FormSchema:
         "--low-ram": "Low RAM mode",
         "--bake-lora": "Bake LoRA into weights",
         "--battery-percentage-stop-limit": "Battery stop limit (%)",
+        "--controlnet-strength": "ControlNet strength",
     }
 
     def __init__(self):
@@ -100,6 +105,10 @@ class FormSchema:
             field = FormSchema._field(option, adapter)
             if field is not None:
                 fields.append(field)
+        helps = {option["flag"]: option.get("help", "") for option in described["options"]}
+        image_inputs = [
+            {"flag": flag, "label": label, "help": helps.get(flag, "")} for flag, label in adapter.image_inputs.items()
+        ]
         models = [
             {"name": model, "default_steps": ui_defaults.model_inference_steps(model)}
             for model in adapter.builtin_models
@@ -112,6 +121,8 @@ class FormSchema:
             "models": models,
             "fields": fields,
             "max_references": getattr(adapter, "max_references", 0),
+            "reference_hint": getattr(adapter, "reference_hint", ""),
+            "image_inputs": image_inputs,
             "dimension_step": getattr(adapter, "dimension_step", 16),
         }
 
@@ -167,7 +178,9 @@ class FormSchema:
     @staticmethod
     def _schedulers() -> list[str]:
         # Registry names only: the CLI also accepts a dotted import path, which would let a
-        # form submission import arbitrary installed modules.
+        # form submission import arbitrary installed modules. qwen21_turbo is internal: the
+        # Turbo checkpoint selects it for "linear".
         from mflux.models.common.schedulers import SCHEDULER_REGISTRY
 
-        return [name for name in SCHEDULER_REGISTRY if name.islower() and not name.startswith("seedvr2")]
+        hidden = ("seedvr2", "qwen21_turbo")
+        return [name for name in SCHEDULER_REGISTRY if name.islower() and not name.startswith(hidden)]

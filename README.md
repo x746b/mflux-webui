@@ -46,13 +46,13 @@ For the frontend, API, worker, and execution diagrams, see [Architecture](https:
 
 ### Install and run
 
-The distribution is named **mflux-webui-uno**, version **0.2.2**. The command remains `mflux-webui`. This release requires Apple Silicon, Python 3.12 or newer, and the published `mflux 0.22.x` core from PyPI; no Git override or mflux fork is required.
+The distribution is named **mflux-webui-uno**, version **0.2.3**. The command remains `mflux-webui`. This release requires Apple Silicon, Python 3.12 or newer, and the published `mflux 0.23.x` core from PyPI; no Git override or mflux fork is required.
 
 Install or update to the tagged Git release:
 
 ```bash
 uv tool install --force --refresh --python 3.14 \
-  "mflux-webui-uno @ git+https://github.com/x746b/mflux-webui@v0.2.2"
+  "mflux-webui-uno @ git+https://github.com/x746b/mflux-webui@v0.2.3"
 ```
 
 To install from PyPI with `uv`:
@@ -87,6 +87,7 @@ Adjust the paths and memory budget to suit your machine. The example uses `--cac
 
 ### News
 
+- **mflux 0.23 models:** FLUX 3 Image Klein (distilled and Base) for text-to-image and editing with up to 10 references, Qwen-Image-2.1-Turbo in 8 steps, the Krea 2 depth ControlNet, and the Qwen-Image-2.1 ControlNet with inpainting and its Turbo variant. ControlNet, depth and mask images are uploaded in a new **Input images** section.
 - **Prompt assistant:** discuss ideas with GPT-6 Luna, GPT-6.1 Sol, or an oMLX model, expand or shorten prompts, and insert suggestions into the generation form. Enable or disable the assistant in Settings.
 - **Settings tab:** choose System, Light, or Dark appearance with Orange, Blue, or Teal accents. Select the assistant provider and check its configuration, Hugging Face token status, loaded models, directories, memory limits, and idle unload time.
 - **Startup progress:** see which command is loading, followed by model-folder and LoRA scans, with elapsed time and a progress bar. Detailed timings are available in the server log.
@@ -104,12 +105,16 @@ Adjust the paths and memory budget to suit your machine. The example uses `--cac
 - **Built-in or Local folder.** "Built-in" downloads the model from Hugging Face. With `--models-dir`, fresh or reset forms default to Local folder; set the base model to match the checkpoint (for example `qwen-image-2.1`). Saved form selections take precedence over defaults.
 - **LoRAs.** The LoRA section is directly below Base model and Quantize. Local choices show paths relative to `--lora-dir`, with numbered labels for duplicate names across directories. Full paths are retained for generation. You can also enter a path, Hugging Face repository, or library name. **Bake LoRA into weights** is unchecked by default; saved settings can restore a previous choice.
 - **Sizes.** The small buttons are the usual sizes around 1 megapixel. "More sizes" has wider ratios (16:10, 21:9, 2.39:1, 32:9 and portrait versions), and "Resolution" scales them from 0.5 to 4 MP.
+- **Gallery cleanup.** Press **Select**, click images (Shift+click selects a range), then **Delete selected**; Esc leaves selection mode. In the image viewer, Close sits with the other actions, and Esc closes it.
 - **Several images at once.** Put `1, 2, 3` in Seeds and you get three images from one run.
 - **No scrolling to the button.** Generate is also in the top bar, and Cmd/Ctrl+Enter works anywhere in the form.
 - **Memory.** The active MLX memory budget defaults to 75% of RAM; set `--max-memory-gb 64` to lower it when other apps or an LLM also need memory. The buffer cache stays capped at 25% of that budget. Jobs stop at callback checkpoints if active memory exceeds the budget, queued jobs are cancelled, and cached models unload. Retained-memory growth also triggers unloading between jobs. This is a soft guard, not a hard process-memory ceiling. The top-bar tooltip shows both limits. Use `--cache-size 0` to unload after every run, or `--idle-unload MINUTES` to change the default 10-minute idle timeout.
 - **History.** Recent jobs are kept only in memory and are gone when the server stops. "Clear history" drops finished jobs, unused uploads and saved generation drafts. Appearance and assistant preferences are kept, as are references needed by queued or running jobs. Images in the gallery stay until you delete them there. Use **Clear chat** separately to reset the prompt conversation.
 - **Queue capacity.** Up to 16 pending generation jobs can wait behind the running job. Further submissions receive a queue-full message and can be retried later. Each job can still contain several seeds.
-- **Supported models.** Text-to-image, plus image-to-image and LoRAs, for FLUX.1, FLUX.2, Qwen Image, Qwen Image 2.1, Z-Image, Krea 2 and ERNIE-Image. Qwen Image 2.1 editing is also available. The UI exposes ten commands; newer upstream commands such as Ming and Qwen ControlNet, other edit commands, fill and upscaling remain CLI-only.
+- **Supported models.** Text-to-image, plus image-to-image and LoRAs, for FLUX.1, FLUX.2, FLUX 3 Image Klein, Qwen Image, Qwen Image 2.1 (including Turbo), Z-Image, Krea 2 and ERNIE-Image. FLUX 3 and Qwen Image 2.1 editing, the Qwen Image 2.1 ControlNet and the Krea 2 depth ControlNet are also available. The UI exposes fourteen commands; other upstream commands such as Ming, the FLUX.1 and Z-Image ControlNets, other edit commands, fill and upscaling remain CLI-only.
+- **FLUX 3 Image Klein.** Choose **flux3** for text-to-image or **flux3 edit** for 1–10 reference images. The distilled model runs 16 steps and ignores guidance; Base runs 50 steps with guidance (default 3.5) and is much slower. Negative prompts are not supported. Edits work best with a full caption of the result; leave width and height empty to use the first reference's size. Dimensions must be multiples of 16. For a local Base folder, set the base model to `flux3-image-klein-base`; otherwise the folder loads as the distilled model. The weights are gated: accept the license on Hugging Face and log in before the first download. A local folder needs only `transformer/`, `text_encoder/` and `vae/` (about 20 GB); the repository's `model.safetensors`, `ae.safetensors` and NVIDIA `variants/` are not used.
+- **Qwen Image 2.1 Turbo.** Pick `qwen-image-2.1-turbo` in **qwen 2.1** or **qwen 2.1 edit**. It runs its own 8-step schedule without CFG: steps default to 8, guidance must be 1, and `viggle_turbo` is rejected. A local folder whose name contains `Qwen-Image-2.1-Turbo` is recognized; for any other folder name, set the base model to `qwen-image-2.1-turbo`.
+- **ControlNets and input images.** **krea2 controlnet** takes a source photo (Depth Pro estimates its depth) or a ready-made depth map, near is white. Its ControlNet strength is applied when the model loads, so changing it reloads the model. **qwen 2.1 controlnet** takes a control image, an inpaint source plus mask, or both; pick `qwen-image-2.1-turbo-controlnet-union` for 8 Turbo steps. With a local Turbo folder, set the base model to `qwen-image-2.1-turbo-controlnet-union`; the folder name alone selects the base ControlNet setup, so the UI stops with a hint instead of running Turbo weights on the base schedule. Images go into the **Input images** section, which appears only for these commands and is cleared when switching commands. They are re-encoded uploads; the UI never accepts filesystem paths for them.
 - **Qwen 2.1 editing.** Choose **qwen 2.1 edit**, select your Qwen-Image-2.1 weights, and optionally add up to 10 reference images. Their order matches “image 1”, “image 2”, etc. in your prompt. Leave width and height empty to derive the size from the last reference and the advanced **Output resolution** setting (square when no reference is supplied); explicit dimensions must be multiples of 32. RGBA output is saved as PNG. **Use KV cache** can be disabled in Advanced. Editing requires at least two steps and guidance of 1 or more. LoRAs are supported. Text-based auto-mask is supported; manual mask image uploads are not available in the UI.
 - **Quiet console.** The page polls the server all the time. Those requests are only logged with `--log-level debug`.
 - **Initial loading.** The Generate page shows the command currently loading, then the model-folder and LoRA scans, with elapsed time and a progress bar. Progress counts completed discovery steps, not estimated time remaining. The server logs how long each command schema takes on its first build, followed by totals for schema setup, model-folder discovery, and LoRA scanning. Shared dependency imports count toward the first command that needs them; later requests reuse cached schemas. If loading fails, the page shows an error and a reload button.
@@ -202,7 +207,7 @@ The `mflux-webui` command is distinct from other packages' `mflux-web` commands.
 
 Qwen geometry and prompt caches are trimmed by the UI after generation; upstream model files are not patched. The adapters depend on mflux APIs that can change, so every core dependency update needs automated checks and real generation testing.
 
-The dependency is `mflux>=0.22.0,<0.23.0` from PyPI. The lockfile uses the registry release, and wheel installations carry the same version bounds without a source override. Startup checks the installed core's release series and required files and reports an actionable error for incompatible installations.
+The dependency is `mflux>=0.23.0,<0.24.0` from PyPI. The lockfile uses the registry release, and wheel installations carry the same version bounds without a source override. Startup checks the installed core's release series and required files and reports an actionable error for incompatible installations.
 
 See [core compatibility and release checks](https://github.com/x746b/mflux-webui/blob/main/docs/compatibility.md) for the tested baseline, package boundaries, and validation details.
 

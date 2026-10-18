@@ -6,10 +6,14 @@
   const PAGE = 60;
   let offset = 0;
   let current = null;
+  // Loaded cards in display order, so shift-click can select a range.
+  let cards = [];
+  const selection = { active: false, names: new Set(), anchor: null, deleting: false };
 
   async function load(reset = false) {
     if (reset) {
       offset = 0;
+      cards = [];
       $("gallery-grid").replaceChildren();
     }
     const data = await MF.api(`/api/gallery?offset=${offset}&limit=${PAGE}`);
@@ -18,14 +22,92 @@
     $("gallery-more").hidden = offset >= data.total;
     for (const item of data.items) $("gallery-grid").append(card(item));
     if (!data.total) $("gallery-grid").replaceChildren(el("p", { class: "muted", text: "Nothing here yet. Generated images appear in this gallery." }));
+    // Images deleted elsewhere drop out of the selection on reload.
+    const loaded = new Set(cards.map((c) => c.item.name));
+    selection.names.forEach((name) => { if (!loaded.has(name)) selection.names.delete(name); });
+    renderSelection();
   }
 
   function card(item) {
-    return el("button", { class: "gallery-card", type: "button", title: item.prompt || item.name, onclick: () => open(item) },
+    const node = el("button", { class: "gallery-card", type: "button", title: item.prompt || item.name, "aria-pressed": "false", onclick: (e) => (selection.active ? toggle(item, e.shiftKey) : open(item)) },
       el("img", { src: `/api/images/${encodeURIComponent(item.name)}`, alt: item.prompt || item.name, loading: "lazy" }),
+      el("span", { class: "select-mark", "aria-hidden": "true" }),
       el("span", { class: "caption", text: item.prompt || item.name }),
     );
+    cards.push({ item, node });
+    return node;
   }
+
+  // ---------- selection ----------
+
+  function setSelecting(active) {
+    selection.active = active;
+    selection.names.clear();
+    selection.anchor = null;
+    renderSelection();
+  }
+
+  function toggle(item, range) {
+    const index = cards.findIndex((c) => c.item === item);
+    if (range && selection.anchor !== null) {
+      const [from, to] = [Math.min(selection.anchor, index), Math.max(selection.anchor, index)];
+      cards.slice(from, to + 1).forEach((c) => selection.names.add(c.item.name));
+    } else if (selection.names.has(item.name)) {
+      selection.names.delete(item.name);
+    } else {
+      selection.names.add(item.name);
+    }
+    selection.anchor = index;
+    renderSelection();
+  }
+
+  function renderSelection() {
+    const count = selection.names.size;
+    const allSelected = cards.length > 0 && count === cards.length;
+    $("gallery-grid").classList.toggle("selecting", selection.active);
+    $("selection-tools").hidden = !selection.active;
+    $("select-toggle").textContent = selection.active ? "Done" : "Select";
+    $("select-toggle").setAttribute("aria-pressed", String(selection.active));
+    $("selection-count").textContent = `${count} selected`;
+    $("select-all").textContent = allSelected ? "Select none" : "Select all";
+    $("delete-selected").disabled = !count || selection.deleting;
+    for (const { item, node } of cards) {
+      const selected = selection.names.has(item.name);
+      node.classList.toggle("selected", selected);
+      node.setAttribute("aria-pressed", String(selected));
+      node.querySelector(".select-mark").textContent = selected ? "✓" : "";
+    }
+  }
+
+  function selectAll() {
+    if (selection.names.size === cards.length) selection.names.clear();
+    else cards.forEach((c) => selection.names.add(c.item.name));
+    renderSelection();
+  }
+
+  async function deleteSelected() {
+    const names = [...selection.names];
+    if (!names.length || selection.deleting) return;
+    if (!window.confirm(`Delete ${names.length} image${names.length === 1 ? "" : "s"}? This removes the images and their metadata.`)) return;
+    selection.deleting = true;
+    renderSelection();
+    let failed = 0;
+    for (const name of names) {
+      $("selection-count").textContent = `Deleting ${names.indexOf(name) + 1}/${names.length}…`;
+      try {
+        await MF.api(`/api/images/${encodeURIComponent(name)}`, { method: "DELETE" });
+      } catch {
+        failed += 1;
+      }
+    }
+    selection.deleting = false;
+    selection.names.clear();
+    selection.anchor = null;
+    MF.toast(failed ? `Deleted ${names.length - failed}; ${failed} could not be deleted` : `Deleted ${names.length} image${names.length === 1 ? "" : "s"}`);
+    await load(true);
+  }
+
+  // ---------- viewer ----------
 
   async function open(item) {
     current = item;
@@ -70,6 +152,14 @@
   $("gallery-more").addEventListener("click", () => load());
   $("viewer-reuse").addEventListener("click", reuse);
   $("viewer-delete").addEventListener("click", remove);
+  $("viewer-close").addEventListener("click", () => $("viewer").close());
   $("viewer").addEventListener("click", (e) => { if (e.target === $("viewer")) $("viewer").close(); });
+  $("select-toggle").addEventListener("click", () => setSelecting(!selection.active));
+  $("select-all").addEventListener("click", selectAll);
+  $("delete-selected").addEventListener("click", deleteSelected);
+  // Esc closes the viewer natively; outside it, Esc leaves selection mode.
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape" && selection.active && !$("viewer").open && !selection.deleting) setSelecting(false);
+  });
   MF.ready.then(() => load(true)).catch((exc) => MF.toast(exc.message));
 })();

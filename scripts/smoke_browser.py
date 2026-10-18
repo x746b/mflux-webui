@@ -9,6 +9,7 @@ import urllib.error
 import urllib.request
 from pathlib import Path
 
+from PIL import Image
 from playwright.sync_api import expect, sync_playwright
 
 
@@ -60,8 +61,30 @@ class BrowserSmoke:
                     expect(page.locator("#form-loading")).to_be_hidden()
                     expect(page.locator("#generate")).to_be_enabled()
                     data = page.request.get(url + "/api/commands").json()
-                    assert len(data["commands"]) == 10
+                    assert len(data["commands"]) == 14
                     assert all(item["available"] for item in data["commands"])
+                    for item in data["commands"]:
+                        page.locator("#command").select_option(item["command"])
+                        expect(page.locator("#image-inputs-section")).to_be_visible(visible=bool(item["image_inputs"]))
+                        expect(page.locator("[data-image-input]")).to_have_count(len(item["image_inputs"]))
+                    page.locator("#command").select_option("mflux-generate-flux3-edit")
+                    expect(page.locator("#references-hint")).to_contain_text("first reference")
+                    depth_map = artifacts / "depth.png"
+                    Image.new("L", (64, 48), 128).save(depth_map)
+                    page.locator("#command").select_option("mflux-generate-krea2-controlnet")
+                    page.locator('[data-image-input="--depth-image-path"] input[type=file]').set_input_files(depth_map)
+                    expect(page.locator('[data-image-input="--depth-image-path"] img')).to_be_visible()
+                    expect(page.locator("#image-inputs-note")).to_have_text("1 set")
+                    page.locator('[data-flag="--prompt"]').fill("A quiet room")
+                    with page.expect_response("**/api/validate") as validation:
+                        page.locator("#copy-command").click()
+                    assert validation.value.ok, validation.value.text()
+                    assert "--depth-image-path=" in validation.value.json()["shell_command"]
+                    page.locator('[data-image-input="--depth-image-path"] button').click()
+                    expect(page.locator("[data-image-input] img")).to_have_count(0)
+                    page.locator("#command").select_option("mflux-generate-qwen-2.1")
+                    expect(page.locator("#image-inputs-section")).to_be_hidden()
+                    page.locator('[data-flag="--prompt"]').fill("")
                     config = page.request.get(url + "/api/chat/config").json()
                     assert config["default_model"] == "gpt-6-luna"
                     assert config["models"] == [
@@ -132,8 +155,35 @@ class BrowserSmoke:
                     expect(page.locator("#form-loading")).to_be_hidden()
                     expect(page.locator("[data-chat-launcher]")).to_be_hidden()
                     expect(page.locator("html")).to_have_attribute("data-theme", "dark")
+                    outputs = artifacts / "outputs"
+                    outputs.mkdir(exist_ok=True)
+                    for stale in outputs.glob("smoke-*"):
+                        stale.unlink()
+                    for index in range(4):
+                        Image.new("RGB", (32, 32), (60 * index, 90, 160)).save(outputs / f"smoke-{index}.png")
+                        os.utime(outputs / f"smoke-{index}.png", (time.time() + index, time.time() + index))
                     page.goto(url + "/gallery")
                     expect(page.get_by_role("heading", name="Gallery")).to_be_visible()
+                    cards = page.locator(".gallery-card")
+                    total = cards.count()
+                    assert total >= 4
+                    cards.first.click()
+                    expect(page.locator("#viewer")).to_be_visible()
+                    page.locator("#viewer .actions #viewer-close").click()
+                    expect(page.locator("#viewer")).to_be_hidden()
+                    page.locator("#select-toggle").click()
+                    expect(page.locator("#select-toggle")).to_have_text("Done")
+                    cards.nth(0).click()
+                    cards.nth(2).click(modifiers=["Shift"])
+                    expect(page.locator(".gallery-card.selected")).to_have_count(3)
+                    expect(page.locator("#viewer")).to_be_hidden()
+                    page.screenshot(path=str(artifacts / "gallery-selection.png"))
+                    page.locator("#delete-selected").click()
+                    expect(page.locator(".gallery-card")).to_have_count(total - 3)
+                    expect(page.locator("#selection-count")).to_have_text("0 selected")
+                    assert sorted(path.name for path in outputs.glob("smoke-*.png")) == ["smoke-0.png"]
+                    page.keyboard.press("Escape")
+                    expect(page.locator("#selection-tools")).to_be_hidden()
                     page.screenshot(path=str(artifacts / "gallery.png"))
                     assert not errors, errors
                     browser.close()
