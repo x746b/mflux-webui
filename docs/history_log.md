@@ -1,9 +1,8 @@
 # Maintainer handover
 
 Updated 2026-10-18. This is a project history and starting point for continued
-maintenance, not a raw conversation log. Repository instructions are in
-[AGENTS.md](AGENTS.md); [architecture](../architecture.md) describes execution
-and [compatibility](../compatibility.md) records package boundaries and checks.
+maintenance, not a raw conversation log. [Architecture](architecture.md) describes
+execution and [compatibility](compatibility.md) records package boundaries and checks.
 
 ## Current state
 
@@ -124,7 +123,7 @@ or a real-generation validation claim.
 
 No implementation task remains pending from the previous session. Latest upstream
 core availability was not reassessed in this audit; future upgrades are not
-assumed compatible. Review [AGENTS.md](AGENTS.md) first. On an appropriate Apple
+assumed compatible. Review [README.md](../README.md) first. On an appropriate Apple
 Silicon development machine, the standard commands are:
 
 ```bash
