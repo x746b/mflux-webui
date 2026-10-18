@@ -178,8 +178,9 @@ Login and bearer-key authentication share failed-attempt throttling. Requests ex
 
 ### Development
 
-For maintainer context, start with the [handover history](history_log.md) and
-[repository instructions](AGENTS.md).
+For maintainer context, start with the [handover history](docs/agents/history_log.md)
+and [repository instructions](docs/agents/AGENTS.md). When starting Claude Code,
+ask it to read [docs/agents/CLAUDE.md](docs/agents/CLAUDE.md) first.
 
 ```bash
 git clone https://github.com/x746b/mflux-webui

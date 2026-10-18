@@ -2,8 +2,8 @@
 
 Updated 2026-10-18. This is a project history and starting point for continued
 maintenance, not a raw conversation log. Repository instructions are in
-[AGENTS.md](AGENTS.md); [architecture](docs/architecture.md) describes execution
-and [compatibility](docs/compatibility.md) records package boundaries and checks.
+[AGENTS.md](AGENTS.md); [architecture](../architecture.md) describes execution
+and [compatibility](../compatibility.md) records package boundaries and checks.
 
 ## Current state
 

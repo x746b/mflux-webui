@@ -3,8 +3,8 @@
 ## Start here
 
 Read [history_log.md](history_log.md) for the handover, then
-[README.md](README.md), [architecture](docs/architecture.md), and
-[compatibility](docs/compatibility.md) as needed. Keep the handover current when
+[README.md](../../README.md), [architecture](../architecture.md), and
+[compatibility](../compatibility.md) as needed. Keep the handover current when
 making material changes; distinguish historical results from checks just run.
 
 ## Environment and dependencies
