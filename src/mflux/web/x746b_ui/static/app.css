@@ -273,6 +273,10 @@ button.danger { color: var(--danger); }
   overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
 }
 .gallery-card:hover .caption, .gallery-card:focus-visible .caption { opacity: 1; }
+.gallery-card .source-badge {
+  position: absolute; top: 8px; right: 8px; padding: 2px 8px; border-radius: 999px; font-size: 11px; font-weight: 600;
+  color: #fff; background: rgba(0, 0, 0, 0.55); box-shadow: 0 1px 3px rgba(0, 0, 0, 0.4); pointer-events: none;
+}
 
 .viewer { border: 1px solid var(--border); border-radius: 14px; padding: 0; background: var(--surface); color: var(--text); max-width: min(1400px, 96vw); width: 96vw; }
 .viewer[open] { display: grid; grid-template-columns: 1fr 340px; }

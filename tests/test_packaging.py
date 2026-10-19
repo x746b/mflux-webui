@@ -13,6 +13,7 @@ def test_namespace_assets_and_entrypoint():
         assert package.joinpath(name).is_file()
     entrypoints = {entry.name: entry.value for entry in distribution("mflux-webui-uno").entry_points}
     assert entrypoints["mflux-webui"] == "mflux.web.x746b_ui.cli:main"
+    assert entrypoints["mflux-webui-mcp"] == "mflux.web.x746b_ui.mcp_server:main"
     assert "mflux-web" not in entrypoints
 
 

@@ -1,11 +1,14 @@
 # Maintainer handover
 
-Updated 2026-10-18. This is a project history and starting point for continued
+Updated 2026-10-19. This is a project history and starting point for continued
 maintenance, not a raw conversation log. [Architecture](architecture.md) describes
 execution and [compatibility](compatibility.md) records package boundaries and checks.
 
 ## Current state
 
+- `mflux-webui-uno 0.2.3.1` (2026-10-19) adds the `mflux-webui-mcp` agent server. It is a
+  Git-only release; no PyPI package is built. The MCP server goes to PyPI with 0.2.4
+  once it has proven itself in real use.
 - `mflux-webui-uno 0.2.3` (mflux 0.23) was released on 2026-10-18; see the
   section below and [compatibility](compatibility.md) for what was validated.
 - `mflux-webui-uno 0.2.2` was published on PyPI on 2026-10-11. The executable is
@@ -27,6 +30,30 @@ execution and [compatibility](compatibility.md) records package boundaries and c
   runtime code. Preserve the published assets and tag.
 - The deployment was reported working after installation and a restart from a
   valid directory. No runtime fix was needed for the incident described below.
+
+## MCP server on 2026-10-19 (0.2.3.1)
+
+`mflux-webui-mcp` lets AI agents (Claude Code) generate through a running web UI, so
+browser previews and agent work share one queue, memory budget and gallery. Agent work
+can then continue in other tools, for example placing a result as a GIMP layer.
+
+Decisions:
+
+- The MCP server is an HTTP client of the web UI, not a second generator. Calling the
+  `mflux-generate-*` CLIs directly was rejected: separate processes ignore the memory
+  budget, compete for the GPU with browser jobs, and write no `.web.json` sidecar.
+- The `mcp` SDK (2.x, `MCPServer`) is a regular dependency, not an extra; it mostly
+  reuses packages the UI already needs.
+- Jobs carry `"source": "mcp"` (validated, 1-32 lowercase characters); the gallery shows
+  an Agent badge and `/api/gallery` filters by `q`, `command` and `source`.
+- `remix` reruns a gallery image's saved payload, keeping its seed unless told otherwise.
+- Naming follows the agreement with the mflux community: web UI PyPI packages are
+  named `mflux-webui-<name>`, so this one stays `mflux-webui-uno`; the commands remain
+  `mflux-webui` and `mflux-webui-mcp`.
+
+Validated with real generation (Z-Image-Turbo, 4 steps) through a stdio MCP client:
+generate with progress and thumbnail, remix with a local init image, source filter.
+The gallery badge was not checked in a browser.
 
 ## mflux 0.23 update on 2026-10-18 (0.2.3)
 

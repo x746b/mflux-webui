@@ -101,7 +101,7 @@ routes; there are no separate `APIRouter` objects in the current implementation.
 | `/api/validate`, `/api/generate` | Validate settings or queue generation |
 | `/api/uploads` | Validate and re-encode init, reference, ControlNet, depth and mask images |
 | `/api/jobs/*`, `/api/status` | Job state, events, previews, cancellation and worker status |
-| `/api/gallery`, `/api/images/*` | Saved images and metadata |
+| `/api/gallery`, `/api/images/*` | Saved images and metadata; the gallery filters by prompt text (`q`), `command` and `source` |
 | `/api/chat/config`, `/api/chat` | Assistant configuration status and streamed replies |
 
 ## Startup: how the form is built
@@ -219,3 +219,16 @@ requires an explicit action in the browser.
 
 The installed application runs from its `uv tool` environment. The Git checkout
 is the source repository and is not needed for a normal installed launch.
+
+## MCP server
+
+`mflux-webui-mcp` ([`mcp_server.py`](../src/mflux/web/x746b_ui/mcp_server.py)) is a separate
+stdio process for AI agents. It does not import the runner or load models: it calls the HTTP API
+of a running `mflux-webui` through [`WebUIClient`](../src/mflux/web/x746b_ui/webui_client.py),
+exactly as the browser does, including the CSRF token from `/api/session` or a bearer key.
+Its jobs therefore go through the same validation, queue and memory guard as browser jobs.
+
+Payloads carry `"source": "mcp"`; the value is saved in the `.web.json` sidecar, reported in job
+snapshots and gallery items (browser jobs report `web`), and shown as a badge in the gallery.
+Image inputs are uploaded through `/api/uploads`, from a local file or a gallery image. `remix`
+starts from a gallery image's saved payload and seed and applies the requested changes.

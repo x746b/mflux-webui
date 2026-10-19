@@ -181,6 +181,30 @@ Whatever you choose, the UI only reads models from `--models-dir` (and LoRAs fro
 Login and bearer-key authentication share failed-attempt throttling. Requests exceeding the authentication or queue limit return HTTP 429 with a `Retry-After` header. Incoming request bodies are limited before parsing: 16 KiB for login/setup, 256 KiB for ordinary JSON requests, 320,000 bytes for chat, and the configured upload size plus 1 MiB of multipart overhead for uploads. The individual uploaded image must still fit `--max-upload-mb`. Oversized bodies return HTTP 413.
 
 
+### Agent access (MCP)
+
+`mflux-webui-mcp` is an [MCP](https://modelcontextprotocol.io) server that lets an AI agent such as Claude Code drive a running `mflux-webui` over its HTTP API. Agent jobs wait in the same queue as yours, share the memory budget, and land in the same gallery with an **Agent** badge. Typical flow: you try prompts in the browser, then ask the agent to rerun your favourite at full resolution, or to use the result as a layer in GIMP through a GIMP MCP server.
+
+It ships with the Git release 0.2.3.1 and comes to PyPI with 0.2.4. Install it from a clone with `uv tool install --force --python 3.14 .`, then register it with Claude Code (the web UI must be running):
+
+```sh
+claude mcp add mflux-webui -- mflux-webui-mcp
+```
+
+It connects to `http://127.0.0.1:8001` by default; use `--url` or `MFLUX_WEBUI_URL` for another address. If the web UI requires an API key, set `MFLUX_WEB_API_KEY` for the MCP server or pass `--api-key-file`.
+
+| Tool | Purpose |
+| --- | --- |
+| `webui_status` | Output folder, model folders, worker and memory status |
+| `list_commands`, `describe_command` | Commands, built-in and local models, LoRAs, and each command's options |
+| `generate` | Queue a job and wait for it, with progress; returns PNG paths and a thumbnail |
+| `remix` | Rerun a gallery image's settings with changes, keeping its seed by default |
+| `get_job`, `list_jobs`, `cancel_job` | Follow, list and cancel jobs |
+| `list_gallery`, `get_image` | Find images by prompt text, command or source (`web`/`mcp`); read their settings |
+| `unload_models` | Free cached models |
+
+Image inputs (init image, references, ControlNet, depth and mask images) accept a local file path or a gallery image name; the MCP server uploads them like the browser does. Results are returned as absolute paths in `--output-dir`, so other local tools can open them directly.
+
 ### Development
 
 For maintainer context, see the [handover history](docs/history_log.md).

@@ -34,8 +34,14 @@
       el("span", { class: "select-mark", "aria-hidden": "true" }),
       el("span", { class: "caption", text: item.prompt || item.name }),
     );
+    if (item.source && item.source !== "web") node.append(el("span", { class: "source-badge", text: sourceLabel(item.source) }));
     cards.push({ item, node });
     return node;
+  }
+
+  // Images queued by scripted clients carry their source; "mcp" means an AI agent made it.
+  function sourceLabel(source) {
+    return source === "mcp" ? "Agent" : source;
   }
 
   // ---------- selection ----------
@@ -123,6 +129,7 @@
       const { metadata, web } = await MF.api(`/api/images/${encodeURIComponent(item.name)}/metadata`);
       current.web = web;
       const rows = [["File", item.name], ["Command", web?.command]];
+      if (item.source && item.source !== "web") rows.push(["Source", sourceLabel(item.source)]);
       if (metadata) {
         for (const key of ["model", "base_model", "seed", "steps", "guidance", "width", "height", "quantize", "scheduler", "lora_paths", "lora_scales", "image_path", "image_strength", "negative_prompt", "generation_time_seconds", "mflux_version"]) {
           const value = metadata[key];

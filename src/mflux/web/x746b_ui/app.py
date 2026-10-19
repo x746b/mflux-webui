@@ -4,6 +4,7 @@ import hashlib
 import json
 import logging
 import os
+import re
 import secrets
 import threading
 import time
@@ -32,6 +33,8 @@ UNSAFE_METHODS = ("POST", "PUT", "PATCH", "DELETE")
 FORWARDING_HEADERS = ("forwarded", "x-forwarded-for", "x-forwarded-host", "x-real-ip")
 MAX_UPLOAD_PIXELS = 50_000_000
 CSRF_HEADER = "x-mflux-csrf"
+# Scripted clients tag their jobs (e.g. "mcp") so the gallery can tell them from browser runs.
+SOURCE_PATTERN = re.compile(r"^[a-z0-9_-]{1,32}$")
 CONTENT_SECURITY_POLICY = (
     "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' blob: data:; "
     "connect-src 'self'; font-src 'self'; object-src 'none'; base-uri 'none'; "
@@ -343,6 +346,9 @@ class WebApp:
         @app.post("/api/generate")
         async def generate(request: Request):
             payload = await WebApp._json(request)
+            source = payload.get("source")
+            if source is not None and not (isinstance(source, str) and SOURCE_PATTERN.match(source)):
+                raise HTTPException(400, "source must be 1-32 lowercase letters, digits, '-' or '_'")
             invocation = self._invocation(payload)
             try:
                 await asyncio.to_thread(invocation.validate)
@@ -451,7 +457,7 @@ class WebApp:
 
     def _register_gallery_api(self, app: FastAPI) -> None:
         @app.get("/api/gallery")
-        def gallery(offset: int = 0, limit: int = 60):
+        def gallery(offset: int = 0, limit: int = 60, q: str = "", command: str = "", source: str = ""):
             limit = min(max(limit, 1), 200)
             offset = max(offset, 0)
             files = sorted(
@@ -459,22 +465,19 @@ class WebApp:
                 key=lambda p: p.stat().st_mtime,
                 reverse=True,
             )
-            items = []
-            for path in files[offset : offset + limit]:
-                sidecar = self._read_sidecar(path, ".web.json")
-                metadata = self._read_sidecar(path, ".metadata.json")
-                items.append(
-                    {
-                        "name": path.name,
-                        "modified": path.stat().st_mtime,
-                        "command": sidecar.get("command") if sidecar else None,
-                        "prompt": (metadata or {}).get("prompt")
-                        or ((sidecar or {}).get("payload", {}).get("options", {}).get("--prompt")),
-                        "seed": (metadata or {}).get("seed"),
-                        "reloadable": sidecar is not None,
-                    }
-                )
-            return {"items": items, "total": len(files), "offset": offset}
+            query = q.strip().casefold()
+            if not (query or command or source):
+                items = [self._gallery_item(path) for path in files[offset : offset + limit]]
+                return {"items": items, "total": len(files), "offset": offset}
+            # Filtering needs every sidecar; fine for a local output folder.
+            matches = [
+                item
+                for item in map(self._gallery_item, files)
+                if (not query or query in (item["prompt"] or "").casefold())
+                and (not command or item["command"] == command)
+                and (not source or item["source"] == source)
+            ]
+            return {"items": matches[offset : offset + limit], "total": len(matches), "offset": offset}
 
         @app.get("/api/images/{name}")
         def image(name: str):
@@ -570,6 +573,20 @@ class WebApp:
             and NetworkPolicy.is_loopback_host(WebApp._client(request))
             and not WebApp._proxied(request)
         )
+
+    def _gallery_item(self, path: Path) -> dict:
+        sidecar = self._read_sidecar(path, ".web.json")
+        metadata = self._read_sidecar(path, ".metadata.json")
+        payload = (sidecar or {}).get("payload") or {}
+        return {
+            "name": path.name,
+            "modified": path.stat().st_mtime,
+            "command": sidecar.get("command") if sidecar else None,
+            "prompt": (metadata or {}).get("prompt") or (payload.get("options") or {}).get("--prompt"),
+            "seed": (metadata or {}).get("seed"),
+            "reloadable": sidecar is not None,
+            "source": payload.get("source") or ("web" if sidecar else None),
+        }
 
     def _read_sidecar(self, image_path: Path, suffix: str) -> dict | None:
         try:

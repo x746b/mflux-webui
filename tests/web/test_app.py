@@ -209,6 +209,7 @@ def test_gallery_lists_serves_and_deletes(tmp_path):
         "prompt": "teapot",
         "seed": 3,
         "reloadable": True,
+        "source": "web",
     }
     assert client.get("/api/images/a.png").content == png_bytes()
     assert client.get("/api/images/a.png/metadata").json()["metadata"]["seed"] == 3

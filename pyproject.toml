@@ -8,7 +8,7 @@ namespace = true
 
 [project]
 name = "mflux-webui-uno"
-version = "0.2.3"
+version = "0.2.3.1"
 description = "A lightweight browser interface for mflux image generation with local and hosted prompt assistants."
 readme = "README.md"
 license = "MIT AND Apache-2.0"
@@ -25,6 +25,7 @@ dependencies = [
     "uvicorn>=0.30,<1.0",
     "huggingface-hub>=1.1.6,<2.0",
     "pillow>=12.3.0,<13",
+    "mcp>=2.3,<3",
 ]
 
 [project.urls]
@@ -34,6 +35,7 @@ Issues = "https://github.com/x746b/mflux-webui/issues"
 
 [project.scripts]
 mflux-webui = "mflux.web.x746b_ui.cli:main"
+mflux-webui-mcp = "mflux.web.x746b_ui.mcp_server:main"
 
 [dependency-groups]
 dev = ["pytest>=9.1,<10", "ruff==0.16.3"]

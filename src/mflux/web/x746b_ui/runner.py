@@ -70,6 +70,7 @@ class Job:
             "messages": list(self.messages),
             "shell_command": self.invocation.shell_command(),
             "prompt": (self.payload.get("options") or {}).get("--prompt", ""),
+            "source": self.payload.get("source") or "web",
         }
 
 
