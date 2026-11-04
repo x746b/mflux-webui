@@ -165,6 +165,7 @@ def test_edit_loader_matches_upstream_constructor(web, monkeypatch):
         "model_path",
         "model_config",
         "compute_precision",
+        "small_text_encoder",
         "lora_paths",
         "lora_scales",
         "bake_lora",

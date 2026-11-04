@@ -2,17 +2,25 @@
 
 ## Core baseline
 
-`mflux-webui-uno 0.2.3` requires `mflux>=0.23.0,<0.24.0` from PyPI. The
-lockfile resolves `mflux 0.23.0`. There is no Git source override, and wheel
+`mflux-webui-uno 0.2.4` requires `mflux>=0.24.0,<0.25.0` from PyPI. The
+lockfile resolves `mflux 0.24.0`. There is no Git source override, and wheel
 metadata declares the same registry dependency. No code or dependency is taken
 from the `x746b/mflux` fork at installation time.
 
-Upstream 0.23.0 adds FLUX 3 Image Klein (`models/flux3/`), Qwen-Image-2.1-Turbo
-(`Qwen21TurboScheduler`), and the Krea 2 depth ControlNet. The Qwen editing
-implementation remains under `models/qwen21/variants/edit/`. Built-in models now
-load from pinned Hugging Face commits; a cache from another commit needs one online
-run. Image saving now raises when the PNG cannot be written, which the UI reports as
-a failed job.
+Upstream 0.24.0 adds FIBO 2 (`models/fibo2/`, generate and edit commands), Anima,
+MOSS-Image and Iris-3B. Iris generates in pixel space and has no VAE. FLUX 3,
+FLUX.2, Z-Image and ERNIE-Image now decode the VAE in bf16 row strips by default;
+`--vae-full-precision` restores the full-image decode by changing the VAE's mode
+when the model loads. FLUX.2 gains `--small-text-encoder` (klein-4B only) and
+`--small-decoder`; Qwen Image 2.1 and its editing command gain
+`--small-text-encoder`. The command interfaces the UI already used are unchanged
+apart from these new constructor arguments. As since 0.23, built-in models load
+from pinned Hugging Face commits; a cache from another commit needs one online run.
+
+mflux 0.24 requires Pillow 13 and no longer imports Pillow's private `PIL._typing`,
+which made Pillow 13.0.0 fail on Python 3.14.3 under mflux 0.23. The UI's earlier
+`pillow<13` cap is therefore replaced by `pillow>=13.0.0,<14`.
+
 Startup checks the core's release series and required files without loading model
 weights. An incompatible or incomplete installation produces an error with
 registry installation instructions.
@@ -36,6 +44,27 @@ the previous `mflux-webui` distribution.
 The package compatibility tests cover bundled assets, the renamed distribution's
 console entry point, the installed core's required files, actionable errors for
 missing or unsupported core versions, and preserved data locations.
+
+Validation of 0.2.4 against the registry `mflux 0.24.0` core:
+
+- The full automated suite: 573 tests and 19 subtests, including model-free tests
+  for the five new commands (schemas, built-in models and step defaults, FIBO 2
+  caption checks, reference and mask uploads, `--cfg-end` bounds, guidance notices,
+  the hidden `--expand-prompt`, the Anima sampler choices, the Iris patch size), the
+  small text encoder, small decoder and full-precision decode reaching the model
+  constructors, their cache keys, and the VAE-less preview path.
+- Ruff lint and formatting checks.
+- An HTTP smoke check against the source installation: the server started, all
+  nineteen command schemas were available, and `/api/validate` accepted or rejected
+  settings for the new commands and options as expected.
+- Wheel and sdist builds, strict Twine metadata checks, and a fresh non-editable
+  wheel installation that resolved `mflux 0.24.0` and Pillow 13.0.0 from the registry
+  and built all nineteen schemas.
+
+Not exercised for 0.2.4: the Playwright browser smoke test (Chromium was not
+installed), and real generation with any model, old or new. Before publishing,
+run at least one small generation per new command and one with each of the new
+FLUX.2 and Qwen Image 2.1 options.
 
 Validation of 0.2.3 against the registry `mflux 0.23.0` core, completed so far:
 

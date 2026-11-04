@@ -42,12 +42,14 @@ class FormSchema:
     TEXTAREA_FLAGS = ("--prompt", "--negative-prompt", "--auto-mask")
     GROUPS = {
         "basic": ("--prompt", "--negative-prompt", "--width", "--height", "--steps", "--guidance"),
-        "model": ("--base-model", "--quantize", "--bake-lora"),
+        "model": ("--base-model", "--quantize", "--bake-lora", "--small-text-encoder"),
         "memory": (
             "--low-ram",
             "--mlx-cache-limit-gb",
             "--vae-tiling",
             "--vae-tile-size",
+            "--vae-full-precision",
+            "--small-decoder",
             "--battery-percentage-stop-limit",
         ),
     }
@@ -61,6 +63,9 @@ class FormSchema:
         "--bake-lora": "Bake LoRA into weights",
         "--battery-percentage-stop-limit": "Battery stop limit (%)",
         "--controlnet-strength": "ControlNet strength",
+        "--vae-full-precision": "Full-precision VAE decode",
+        "--small-decoder": "Small VAE decoder",
+        "--cfg-end": "CFG end (fraction of steps)",
     }
 
     def __init__(self):
@@ -130,7 +135,8 @@ class FormSchema:
     def _field(option: dict, adapter) -> dict | None:
         flag = option["flag"]
         flags = {flag, *option.get("aliases", [])}
-        if flags & FormSchema.BLOCKED_FLAGS or option["status"] in ("ignored", "rejected"):
+        blocked = FormSchema.BLOCKED_FLAGS | adapter.blocked_flags
+        if flags & blocked or option["status"] in ("ignored", "rejected"):
             return None
         field = {
             "flag": flag,

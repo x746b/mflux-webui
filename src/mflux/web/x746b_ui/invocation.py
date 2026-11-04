@@ -42,6 +42,7 @@ class Invocation:
         "--pid-degrade-sigma": (0, 100),
         "--strength": (0, 1),
         "--step-cache-ratio": (0, 1),
+        "--cfg-end": (0, 1),
         "--step-cache-threshold": (0, 1e6),
         "--verify-retries": (0, 3),
         "--controlnet-strength": (0, 2),
@@ -182,7 +183,7 @@ class Invocation:
             low, high = Invocation.NUMBER_BOUNDS.get(flag, (-1e6, 1e6))
             if not low <= number <= high:
                 raise InvocationError(f"{flag} must be between {low} and {high}")
-            if flag == "--strength" and number == 0:
+            if flag in ("--strength", "--cfg-end") and number == 0:
                 raise InvocationError(f"{flag} must be greater than 0 and at most 1")
             if flag == "--step-cache-ratio" and number in (0, 1):
                 raise InvocationError(f"{flag} must be greater than 0 and less than 1")

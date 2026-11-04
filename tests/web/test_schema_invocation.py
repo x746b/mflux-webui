@@ -42,6 +42,7 @@ REQUIRED_IMAGES = {
     "mflux-generate-flux3-edit": {"references": ["input.png"]},
     "mflux-generate-qwen-2.1-controlnet": {"image_inputs": {"--controlnet-image-path": "input.png"}},
     "mflux-generate-krea2-controlnet": {"image_inputs": {"--depth-image-path": "input.png"}},
+    "mflux-generate-fibo2-edit": {"references": ["input.png"]},
 }
 
 

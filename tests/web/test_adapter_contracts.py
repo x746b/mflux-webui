@@ -20,16 +20,20 @@ def parsed(command, *flags):
     return args
 
 
+# Parser-required inputs of commands that cannot run from a prompt alone.
+REQUIRED_FLAGS = {"mflux-generate-fibo2-edit": ("--image-paths=photo.png",)}
+
+
 @pytest.mark.parametrize(
     "adapter", [a for a in ADAPTERS.values() if isinstance(a, SharedCommandAdapter)], ids=lambda a: a.command
 )
 def test_shared_commands_delegate_without_owning_model_lifecycle(adapter, monkeypatch):
     calls = []
-    args = parsed(adapter.command)
+    args = parsed(adapter.command, *REQUIRED_FLAGS.get(adapter.command, ()))
     model = object()
     command = adapter.core_command()
     # Some cores return the resolved model config from validate; a non-Turbo one is enough here.
-    config = SimpleNamespace(model_name="example", base_model=None)
+    config = SimpleNamespace(model_name="example", base_model=None, supports_guidance=True, aliases=["example"])
     monkeypatch.setattr(command, "validate", lambda value: calls.append(("validate", value)) or config)
     monkeypatch.setattr(command, "load", lambda value: calls.append(("load", value)) or model)
     monkeypatch.setattr(command, "generate", lambda *values: calls.append(("generate", *values)) or "image")

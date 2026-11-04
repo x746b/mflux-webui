@@ -129,8 +129,11 @@ class WebProgressCallback:
         from mflux.utils.image_util import ImageUtil
 
         unpacked = self.latent_creator.unpack_latents(latents=latents, height=config.height, width=config.width)
-        vae = self.model.vae
-        if hasattr(vae, "decode_packed_latents") and unpacked.shape[1] > getattr(vae, "latent_channels", 32):
+        vae = getattr(self.model, "vae", None)
+        if vae is None:
+            # Pixel-space models (Iris) have no VAE: the sample already is the RGB image.
+            decoded = unpacked
+        elif hasattr(vae, "decode_packed_latents") and unpacked.shape[1] > getattr(vae, "latent_channels", 32):
             decoded = vae.decode_packed_latents(unpacked)
         else:
             decoded = vae.decode(unpacked)

@@ -17,7 +17,19 @@
 <div id="gallery-grid" class="gallery-grid"></div>
 <div class="center"><button id="gallery-more" class="ghost" hidden>Load more</button></div>
 <dialog id="viewer" class="viewer">
-  <img id="viewer-image" alt="">
+  <div class="viewer-media">
+    <div id="viewer-stage" class="viewer-stage">
+      <img id="viewer-image" alt="" draggable="false">
+    </div>
+    <div class="viewer-zoom" role="toolbar" aria-label="Zoom">
+      <button type="button" id="zoom-out" title="Zoom out (−)" aria-label="Zoom out">−</button>
+      <button type="button" id="zoom-fit" title="Fit to window (0)">Fit</button>
+      <span id="zoom-level" class="zoom-level" aria-live="polite"></span>
+      <button type="button" id="zoom-actual" title="Actual size: one image pixel per screen point (1)">1:1</button>
+      <button type="button" id="zoom-in" title="Zoom in (+)" aria-label="Zoom in">+</button>
+      <a id="viewer-open" class="button" target="_blank" rel="noopener" title="Open in a new tab" aria-label="Open in a new tab">↗</a>
+    </div>
+  </div>
   <div class="viewer-side">
     <p id="viewer-prompt" class="viewer-prompt"></p>
     <dl id="viewer-meta" class="meta-list"></dl>

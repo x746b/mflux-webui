@@ -217,9 +217,8 @@ def test_controlnet_inputs_are_upload_slots_never_plain_fields(schema):
         assert not set(flags) & fields.keys()
         assert not {"--controlnet-path", "--save-depth-map"} & fields.keys()
         assert fields["--controlnet-strength"]["label"] == "ControlNet strength"
-    assert all(
-        not schema.command(c)["image_inputs"] for c in ADAPTERS if c not in (KREA2_CONTROLNET, QWEN21_CONTROLNET)
-    )
+    with_inputs = (KREA2_CONTROLNET, QWEN21_CONTROLNET, "mflux-generate-fibo2-edit")
+    assert all(not schema.command(c)["image_inputs"] for c in ADAPTERS if c not in with_inputs)
 
 
 def test_image_inputs_become_upload_paths(web):

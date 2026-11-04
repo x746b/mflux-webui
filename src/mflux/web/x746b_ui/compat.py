@@ -4,11 +4,17 @@ from importlib.resources import files
 
 
 class CoreCompatibility:
-    REQUIRED_VERSION = ">=0.23.0,<0.24.0"
+    REQUIRED_VERSION = ">=0.24.0,<0.25.0"
     REQUIRED_FILES = (
         "cli/capabilities.py",
         "models/flux3/cli/flux3_generate.py",
         "models/flux3/cli/flux3_edit_generate.py",
+        "models/anima/cli/anima_generate.py",
+        "models/fibo2/cli/fibo2_generate.py",
+        "models/fibo2/cli/fibo2_edit_generate.py",
+        "models/iris/cli/iris_generate.py",
+        "models/moss_image/cli/moss_image_generate.py",
+        "models/common/vae/vae_decode_options.py",
         "models/krea2/cli/krea2_controlnet_generate.py",
         "models/qwen21/cli/qwen21_controlnet_generate.py",
         "models/qwen21/cli/qwen21_edit_generate.py",
@@ -29,9 +35,9 @@ class CoreCompatibility:
             installed_version = version("mflux")
         except PackageNotFoundError as exc:
             raise RuntimeError(f"The mflux core is not installed. {remedy}") from exc
-        # Accept normalized stable 0.23 releases, including post/local versions,
+        # Accept normalized stable 0.24 releases, including post/local versions,
         # while rejecting prereleases and development snapshots.
-        if not re.fullmatch(r"0\.23\.\d+(?:\.post\d+)?(?:\+[a-zA-Z0-9]+(?:[._-][a-zA-Z0-9]+)*)?", installed_version):
+        if not re.fullmatch(r"0\.24\.\d+(?:\.post\d+)?(?:\+[a-zA-Z0-9]+(?:[._-][a-zA-Z0-9]+)*)?", installed_version):
             raise RuntimeError(f"This UI requires {requirement}; found mflux {installed_version}. {remedy}")
         root = files("mflux")
         missing = [name for name in CoreCompatibility.REQUIRED_FILES if not root.joinpath(name).is_file()]

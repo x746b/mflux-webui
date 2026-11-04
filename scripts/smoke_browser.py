@@ -1,6 +1,7 @@
 import argparse
 import json
 import os
+import re
 import socket
 import subprocess
 import sys
@@ -61,7 +62,7 @@ class BrowserSmoke:
                     expect(page.locator("#form-loading")).to_be_hidden()
                     expect(page.locator("#generate")).to_be_enabled()
                     data = page.request.get(url + "/api/commands").json()
-                    assert len(data["commands"]) == 14
+                    assert len(data["commands"]) == 19
                     assert all(item["available"] for item in data["commands"])
                     for item in data["commands"]:
                         page.locator("#command").select_option(item["command"])
@@ -169,6 +170,15 @@ class BrowserSmoke:
                     assert total >= 4
                     cards.first.click()
                     expect(page.locator("#viewer")).to_be_visible()
+                    stage = page.locator("#viewer-stage")
+                    page.locator("#zoom-actual").click()
+                    expect(stage).to_have_class(re.compile(r"\bzoomed\b"))
+                    expect(page.locator("#zoom-level")).to_have_text("100%")
+                    page.keyboard.press("+")
+                    expect(page.locator("#zoom-level")).to_have_text("125%")
+                    expect(page.locator("#viewer-image")).to_have_css("width", "40px")
+                    page.locator("#zoom-fit").click()
+                    expect(stage).not_to_have_class(re.compile(r"\bzoomed\b"))
                     page.locator("#viewer .actions #viewer-close").click()
                     expect(page.locator("#viewer")).to_be_hidden()
                     page.locator("#select-toggle").click()

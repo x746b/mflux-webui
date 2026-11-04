@@ -27,6 +27,8 @@ class CommandAdapter:
     load_args: tuple[str, ...] = ()
     # Single-image inputs filled only from uploads, keyed by flag, with the form label.
     image_inputs: dict[str, str] = {}
+    # Options of this command's parser that the web UI does not offer.
+    blocked_flags: frozenset[str] = frozenset()
 
     def build_parser(self):
         return importlib.import_module(self.module).build_parser()
@@ -100,6 +102,14 @@ def compute_precision(args: Namespace):
     from mflux.models.common.compute_precision import ComputePrecision
 
     return ComputePrecision.dtype_for(args.compute_precision)
+
+
+def apply_vae_decode_options(args: Namespace, model):
+    # --vae-full-precision switches the VAE's decode mode when the model loads; part of the cache key.
+    from mflux.models.common.vae.vae_decode_options import VAEDecodeOptions
+
+    VAEDecodeOptions.apply(args, model)
+    return model
 
 
 def qwen21_config(module: str, args: Namespace):
@@ -198,6 +208,12 @@ class Flux2Adapter(CommandAdapter):
         judged = args.model_path is None or args.base_model is not None or named
         if judged and args.guidance != 1.0 and "base" not in model_config.model_name.lower():
             raise AdapterError("Guidance other than 1.0 is only supported for FLUX.2 base models.")
+        if args.small_decoder and args.pid_decode:
+            raise AdapterError("Small VAE decoder cannot be used with PiD decode: PiD replaces the VAE decoder.")
+        from mflux.models.flux2.flux2_initializer import Flux2Initializer
+
+        if args.small_text_encoder and not Flux2Initializer.supports_small_text_encoder(model_config):
+            raise AdapterError("The small text encoder only works with FLUX.2-klein-4B / klein-base-4B.")
         args.scheduler = "flow_match_euler_discrete"
 
     def load(self, args: Namespace):
@@ -205,13 +221,16 @@ class Flux2Adapter(CommandAdapter):
 
         cli = importlib.import_module(self.module)
         model_config = self.restricted_config(args, cli.DEFAULT_MODEL, cli.FAMILY_MODELS)
-        return Flux2Klein(
+        model = Flux2Klein(
             model_config=model_config,
             quantize=args.quantize,
             model_path=args.model_path,
             compute_precision=compute_precision(args),
+            small_text_encoder=args.small_text_encoder,
+            small_decoder=args.small_decoder,
             **self.lora_kwargs(args),
         )
+        return apply_vae_decode_options(args, model)
 
     def generate(self, model, args: Namespace, seed: int, prompt: str):
         width, height = DimensionResolver.resolve(
@@ -262,6 +281,7 @@ class Qwen21Adapter(CommandAdapter):
             model_path=args.model_path,
             model_config=qwen21_config(self.module, args),
             compute_precision=compute_precision(args),
+            small_text_encoder=args.small_text_encoder,
             **self.lora_kwargs(args),
         )
 
@@ -322,6 +342,7 @@ class Qwen21EditAdapter(CommandAdapter):
             model_path=args.model_path,
             model_config=qwen21_config(self.module, args),
             compute_precision=compute_precision(args),
+            small_text_encoder=args.small_text_encoder,
             **self.lora_kwargs(args),
         )
 
@@ -428,13 +449,14 @@ class Flux3Adapter(CommandAdapter):
     def load(self, args: Namespace):
         from mflux.models.flux3.variants import Flux3Klein
 
-        return Flux3Klein(
+        model = Flux3Klein(
             model_config=self.flux3_config(args),
             quantize=args.quantize,
             model_path=args.model_path,
             compute_precision=compute_precision(args),
             **self.lora_kwargs(args),
         )
+        return apply_vae_decode_options(args, model)
 
     def generate(self, model, args: Namespace, seed: int, prompt: str):
         width, height = DimensionResolver.resolve(width=args.width, height=args.height, reference_image_path=None)
@@ -467,13 +489,14 @@ class Flux3EditAdapter(Flux3Adapter):
     def load(self, args: Namespace):
         from mflux.models.flux3.variants import Flux3KleinEdit
 
-        return Flux3KleinEdit(
+        model = Flux3KleinEdit(
             model_config=self.flux3_config(args),
             quantize=args.quantize,
             model_path=args.model_path,
             compute_precision=compute_precision(args),
             **self.lora_kwargs(args),
         )
+        return apply_vae_decode_options(args, model)
 
     def generate(self, model, args: Namespace, seed: int, prompt: str):
         image_paths = [Path(p) for p in args.image_paths]
@@ -540,6 +563,128 @@ class ErnieImageTurboAdapter(ErnieImageAdapter):
     builtin_models = ("ernie-image-turbo",)
 
 
+class Fibo2Adapter(SharedCommandAdapter):
+    command = "mflux-generate-fibo2"
+    module = "mflux.models.fibo2.cli.fibo2_generate"
+    command_class = "Fibo2Command"
+    latent_creator_path = "mflux.models.fibo2.latent_creator.fibo2_latent_creator.Fibo2LatentCreator"
+    # FIBO-vlm (about 8 GB) would load next to FIBO 2 in the worker; the prompt chat writes captions instead.
+    blocked_flags = frozenset({"--expand-prompt"})
+
+    @property
+    def builtin_models(self) -> tuple[str, ...]:
+        cli = importlib.import_module(self.module)
+        return (cli.DEFAULT_MODEL, *cli.FAMILY_MODELS)
+
+    def validate(self, args: Namespace) -> None:
+        self.guidance_messages(args, self.core_command().validate(args))
+
+    @staticmethod
+    def guidance_messages(args: Namespace, model_config) -> None:
+        # Mirrors upstream's warnings, which test sys.argv for the options the user typed.
+        from mflux.models.fibo2.cli.fibo2_generate import GUIDANCE_OPTIONS, TURBO_GUIDANCE_WARNING
+
+        if not model_config.supports_guidance and args.guidance is not None and args.guidance > 1.0:
+            args.web_messages.append(f"Guidance {args.guidance:g}: {TURBO_GUIDANCE_WARNING}")
+        guidance_off = args.guidance <= 1.0 if args.guidance is not None else not model_config.supports_guidance
+        for option, entry in GUIDANCE_OPTIONS.items():
+            if guidance_off and option in args.web_provided_flags:
+                args.web_messages.append(f"{option} is ignored at guidance 1.0: {entry['reason']}")
+
+
+class Fibo2EditAdapter(Fibo2Adapter):
+    command = "mflux-generate-fibo2-edit"
+    module = "mflux.models.fibo2.cli.fibo2_edit_generate"
+    command_class = "Fibo2EditCommand"
+    blocked_flags = frozenset()
+    builtin_models = ("fibo2", "fibo2-edit-turbo")
+    max_references = 5
+    reference_hint = (
+        "Refer to several images as <image_1>, <image_2>… in the instruction. "
+        "Leave width and height on auto to follow the first image."
+    )
+    image_inputs = {"--mask-path": "Edit mask"}
+
+
+class AnimaAdapter(SharedCommandAdapter):
+    command = "mflux-generate-anima"
+    module = "mflux.models.anima.cli.anima_generate"
+    command_class = "AnimaCommand"
+    latent_creator_path = "mflux.models.anima.latent_creator.anima_latent_creator.AnimaLatentCreator"
+
+    @property
+    def builtin_models(self) -> tuple[str, ...]:
+        cli = importlib.import_module(self.module)
+        return (cli.DEFAULT_MODEL, *cli.FAMILY_MODELS)
+
+    @property
+    def scheduler_choices(self) -> tuple[str, ...]:
+        from mflux.models.anima.model.anima_scheduler import AnimaSampler
+
+        return AnimaSampler.NAMES
+
+    def validate(self, args: Namespace) -> None:
+        from mflux.models.anima.variants.txt2img.anima import Anima
+
+        model_config = self.core_command().validate(args)
+        guidance = Anima.DEFAULT_GUIDANCE.get(model_config.aliases[0]) if args.guidance is None else args.guidance
+        if guidance == 1.0 and "--negative-prompt" in args.web_provided_flags:
+            args.web_messages.append("Negative prompt is ignored at guidance 1.0 (the Turbo default).")
+
+
+class MossImageAdapter(SharedCommandAdapter):
+    command = "mflux-generate-moss-image"
+    module = "mflux.models.moss_image.cli.moss_image_generate"
+    command_class = "MOSSImageCommand"
+    latent_creator_path = "mflux.models.moss_image.latent_creator.MOSSImageLatentCreator"
+
+    @property
+    def builtin_models(self) -> tuple[str, ...]:
+        cli = importlib.import_module(self.module)
+        return (cli.DEFAULT_MODEL, *cli.FAMILY_MODELS)
+
+
+class IrisAdapter(CommandAdapter):
+    command = "mflux-generate-iris"
+    module = "mflux.models.iris.cli.iris_generate"
+    latent_creator_path = "mflux.models.iris.latent_creator.iris_latent_creator.IrisLatentCreator"
+
+    @property
+    def builtin_models(self) -> tuple[str, ...]:
+        cli = importlib.import_module(self.module)
+        return (cli.DEFAULT_MODEL, *cli.FAMILY_MODELS)
+
+    def iris_config(self, args: Namespace):
+        cli = importlib.import_module(self.module)
+        return self.restricted_config(args, cli.DEFAULT_MODEL, cli.FAMILY_MODELS)
+
+    def validate(self, args: Namespace) -> None:
+        cli = importlib.import_module(self.module)
+        if not self.iris_config(args).supports_guidance:
+            for flag, option in cli.CONDITIONAL_OPTIONS.items():
+                if flag in args.web_provided_flags:
+                    args.web_messages.append(f"{flag} is ignored: {option['reason']}")
+        width, height = DimensionResolver.resolve(width=args.width, height=args.height, reference_image_path=None)
+        self.latent_creator().check_size(height=height, width=width)
+
+    def load(self, args: Namespace):
+        from mflux.models.iris.variants import Iris
+
+        return Iris(model_config=self.iris_config(args), quantize=args.quantize, model_path=args.model_path)
+
+    def generate(self, model, args: Namespace, seed: int, prompt: str):
+        width, height = DimensionResolver.resolve(width=args.width, height=args.height, reference_image_path=None)
+        return model.generate_image(
+            seed=seed,
+            prompt=prompt,
+            width=width,
+            height=height,
+            num_inference_steps=args.steps,
+            guidance=args.guidance,
+            negative_prompt=args.negative_prompt,
+        )
+
+
 ADAPTERS: dict[str, CommandAdapter] = {
     adapter.command: adapter
     for adapter in (
@@ -557,16 +702,25 @@ ADAPTERS: dict[str, CommandAdapter] = {
         Krea2ControlnetAdapter(),
         ErnieImageAdapter(),
         ErnieImageTurboAdapter(),
+        Fibo2Adapter(),
+        Fibo2EditAdapter(),
+        AnimaAdapter(),
+        MossImageAdapter(),
+        IrisAdapter(),
     )
 }
 
 
 class ModelCacheKey:
+    LOAD_FLAGS = ("small_text_encoder", "small_decoder", "vae_full_precision")
+
     @staticmethod
     def of(command: str, args: Namespace) -> tuple:
         lora_paths = tuple(getattr(args, "lora_paths", None) or ())
         adapter = ADAPTERS.get(command)
         load_args = tuple(getattr(args, name, None) for name in adapter.load_args) if adapter else ()
+        # Options every command that has them consumes when the model loads.
+        load_args += tuple(bool(getattr(args, name, False)) for name in ModelCacheKey.LOAD_FLAGS)
         # Scales and baking only change the weights when there are LoRAs; keying on them
         # otherwise reloads an identical model whenever the checkbox is toggled.
         return (

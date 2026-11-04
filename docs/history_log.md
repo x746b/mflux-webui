@@ -1,11 +1,15 @@
 # Maintainer handover
 
-Updated 2026-10-19. This is a project history and starting point for continued
+Updated 2026-11-04. This is a project history and starting point for continued
 maintenance, not a raw conversation log. [Architecture](architecture.md) describes
 execution and [compatibility](compatibility.md) records package boundaries and checks.
 
 ## Current state
 
+- `mflux-webui-uno 0.2.4` (prepared 2026-11-04) moves to the mflux 0.24 core and adds
+  FIBO 2, FIBO 2 editing, Anima, MOSS-Image and Iris. It also carries the 0.2.3.1 MCP
+  server to PyPI. Real generation has not been run for it yet; see
+  [compatibility](compatibility.md).
 - `mflux-webui-uno 0.2.3.1` (2026-10-19) adds the `mflux-webui-mcp` agent server. It is a
   Git-only release; no PyPI package is built. The MCP server goes to PyPI with 0.2.4
   once it has proven itself in real use.
@@ -30,6 +34,44 @@ execution and [compatibility](compatibility.md) records package boundaries and c
   runtime code. Preserve the published assets and tag.
 - The deployment was reported working after installation and a restart from a
   valid directory. No runtime fix was needed for the incident described below.
+
+## mflux 0.24 update on 2026-11-04 (0.2.4)
+
+The core range moved to `mflux>=0.24.0,<0.25.0` and Pillow to `>=13.0.0,<14`
+(mflux 0.24 requires Pillow 13 and fixed the import failure that forced the cap).
+Added commands: `mflux-generate-fibo2`, `mflux-generate-fibo2-edit`,
+`mflux-generate-anima`, `mflux-generate-moss-image` and `mflux-generate-iris`
+(nineteen in total).
+
+Decisions:
+
+- FIBO 2, FIBO 2 editing, Anima and MOSS-Image delegate to upstream's command classes
+  through `SharedCommandAdapter`. Iris has no such class, so `IrisAdapter` mirrors its
+  CLI: the 16-pixel size check and the notice that Turbo ignores steps, guidance and
+  negative prompt.
+- Upstream warnings that test `sys.argv` (FIBO 2 options ignored at guidance 1,
+  guidance on Edit Turbo, Anima's negative prompt at guidance 1) become job messages
+  based on `web_provided_flags`.
+- FIBO 2's `--expand-prompt` is hidden through a new per-adapter `blocked_flags`.
+  Upstream runs FIBO-vlm (about 8 GB) before FIBO 2 loads and frees it; in the worker
+  it would sit beside a cached model, outside the memory guard's planning. Supporting
+  it needs a pre-load hook in the runner that unloads cached models first.
+- FIBO 2 editing takes up to 5 references and an `--mask-path` upload slot. Upstream
+  checks the single-image rule for masks and the JSON caption format.
+- Anima's `--scheduler` offers only its samplers (`er_sde`, `euler`). MOSS-Image's
+  `--uncond-skip-layers` takes a list and stays CLI-only, like other `nargs` options.
+- `--small-text-encoder`, `--small-decoder` and `--vae-full-precision` are applied in
+  the explicit adapters (FLUX.2, FLUX 3, Qwen 2.1) and by upstream's shared `load`
+  (Z-Image, ERNIE-Image, FIBO 2). They change the loaded model, so
+  `ModelCacheKey.LOAD_FLAGS` keys them for every command. The FLUX.2 adapter mirrors
+  upstream's CLI checks: small text encoder for klein-4B only, no small decoder with PiD.
+- The progress preview passes a VAE-less model's sample straight to the image
+  conversion, as upstream's stepwise handler does for Iris.
+- Also in 0.2.4: the gallery viewer zooms (Fit, 1:1, buttons, pinch or Cmd/Ctrl+wheel
+  at the cursor, double-click, drag to pan, `+ - 0 1` keys) and opens the image in a
+  new tab. It is plain CSS sizing in a scrolling stage; no image library was added.
+
+See [compatibility](compatibility.md) for which checks ran.
 
 ## MCP server on 2026-10-19 (0.2.3.1)
 
