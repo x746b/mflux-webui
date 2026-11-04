@@ -191,7 +191,7 @@ Login and bearer-key authentication share failed-attempt throttling. Requests ex
 
 `mflux-webui-mcp` is an [MCP](https://modelcontextprotocol.io) server that lets an AI agent such as Claude Code drive a running `mflux-webui` over its HTTP API. Agent jobs wait in the same queue as yours, share the memory budget, and land in the same gallery with an **Agent** badge. Typical flow: you try prompts in the browser, then ask the agent to rerun your favourite at full resolution, or to use the result as a layer in GIMP through a GIMP MCP server.
 
-It ships with the Git release 0.2.3.1 and comes to PyPI with 0.2.4. Install it from a clone with `uv tool install --force --python 3.14 .`, then register it with Claude Code (the web UI must be running):
+It is part of the `mflux-webui-uno` package from 0.2.4 (Git release 0.2.3.1 first), installed alongside `mflux-webui`. Register it with Claude Code (the web UI must be running):
 
 ```sh
 claude mcp add mflux-webui -- mflux-webui-mcp

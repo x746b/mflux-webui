@@ -6,10 +6,10 @@ execution and [compatibility](compatibility.md) records package boundaries and c
 
 ## Current state
 
-- `mflux-webui-uno 0.2.4` (prepared 2026-11-04) moves to the mflux 0.24 core and adds
-  FIBO 2, FIBO 2 editing, Anima, MOSS-Image and Iris. It also carries the 0.2.3.1 MCP
-  server to PyPI. Real generation has not been run for it yet; see
-  [compatibility](compatibility.md).
+- `mflux-webui-uno 0.2.4` (2026-11-04, tag `v0.2.4`, published on PyPI) moves to the
+  mflux 0.24 core and adds FIBO 2, FIBO 2 editing, Anima, MOSS-Image, Iris and gallery
+  zoom. It also brings the 0.2.3.1 MCP server to PyPI. See
+  [compatibility](compatibility.md) for what was validated.
 - `mflux-webui-uno 0.2.3.1` (2026-10-19) adds the `mflux-webui-mcp` agent server. It is a
   Git-only release; no PyPI package is built. The MCP server goes to PyPI with 0.2.4
   once it has proven itself in real use.

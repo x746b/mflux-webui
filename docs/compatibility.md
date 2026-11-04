@@ -61,10 +61,12 @@ Validation of 0.2.4 against the registry `mflux 0.24.0` core:
   wheel installation that resolved `mflux 0.24.0` and Pillow 13.0.0 from the registry
   and built all nineteen schemas.
 
-Not exercised for 0.2.4: the Playwright browser smoke test (Chromium was not
-installed), and real generation with any model, old or new. Before publishing,
-run at least one small generation per new command and one with each of the new
-FLUX.2 and Qwen Image 2.1 options.
+- The maintainer installed the source build as a `uv tool`, ran the web UI on
+  2026-11-04 and reported it working, including the gallery zoom. Which models and
+  options were exercised was not recorded.
+
+Not exercised for 0.2.4 by the automated checks: the Playwright browser smoke test
+(Chromium was not installed; the script now also covers the gallery zoom).
 
 Validation of 0.2.3 against the registry `mflux 0.23.0` core, completed so far:
 
