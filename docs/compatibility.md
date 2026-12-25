@@ -25,7 +25,7 @@ weights. An incompatible or incomplete installation produces an error with
 registry installation instructions.
 
 The distribution name is `mflux-webui-uno`; the command remains `mflux-webui`.
-See the README for PyPI and tagged Git release installation, and migration from
+See [Install and run](install.md) for PyPI and tagged Git release installation, and migration from
 the previous `mflux-webui` distribution.
 
 ## Package boundaries
