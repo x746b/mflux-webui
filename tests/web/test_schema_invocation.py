@@ -43,12 +43,14 @@ REQUIRED_IMAGES = {
     "mflux-generate-qwen-2.1-controlnet": {"image_inputs": {"--controlnet-image-path": "input.png"}},
     "mflux-generate-krea2-controlnet": {"image_inputs": {"--depth-image-path": "input.png"}},
     "mflux-generate-fibo2-edit": {"references": ["input.png"]},
+    "mflux-generate-dreamlite-edit": {"references": ["input.png"]},
+    "mflux-generate-ideogram4.6-edit": {"references": ["input.png"]},
 }
 
 
 @pytest.mark.parametrize("command", list(ADAPTERS))
 def test_builtin_models_are_accepted_by_their_command(schema, guard, tmp_path, command):
-    Image.new("RGB", (64, 64)).save(tmp_path / "out/.uploads/input.png")
+    Image.new("RGB", (512, 512)).save(tmp_path / "out/.uploads/input.png")
     for model in schema.command(command)["models"]:
         payload = {
             "command": command,

@@ -32,10 +32,15 @@ class Invocation:
     SCALE_PATTERN = re.compile(r"^(auto|\d{1,5}|\d{1,2}(\.\d{1,3})?x)$")
     # Upper bounds keep one request from exhausting memory or the queue; far above what any
     # supported model is used with.
+    MAX_DIMENSION = 8192
     NUMBER_BOUNDS = {
+        # Plain numbers on commands that take no scale factor.
+        "--width": (16, MAX_DIMENSION),
+        "--height": (16, MAX_DIMENSION),
         "--steps": (1, 1000),
         "--output-resolution": (32, 8192),
         "--guidance": (-100, 100),
+        "--image-guidance": (0, 100),
         "--mlx-cache-limit-gb": (0.1, 1024),
         "--vae-tile-size": (128, 8192),
         "--battery-percentage-stop-limit": (1, 99),
@@ -47,7 +52,6 @@ class Invocation:
         "--verify-retries": (0, 3),
         "--controlnet-strength": (0, 2),
     }
-    MAX_DIMENSION = 8192
     MAX_SCALE = 8.0
     MAX_SEED = 2**63 - 1
 
@@ -185,6 +189,8 @@ class Invocation:
                 raise InvocationError(f"{flag} must be between {low} and {high}")
             if flag in ("--strength", "--cfg-end") and number == 0:
                 raise InvocationError(f"{flag} must be greater than 0 and at most 1")
+            if flag == "--image-guidance" and number == 0:
+                raise InvocationError(f"{flag} must be greater than 0")
             if flag == "--step-cache-ratio" and number in (0, 1):
                 raise InvocationError(f"{flag} must be greater than 0 and less than 1")
             return [f"{flag}={int(number) if spec['type'] == 'int' else number}"]

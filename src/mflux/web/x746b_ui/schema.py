@@ -50,6 +50,8 @@ class FormSchema:
             "--vae-tile-size",
             "--vae-full-precision",
             "--small-decoder",
+            "--ssd-stream",
+            "--stream-lora",
             "--battery-percentage-stop-limit",
         ),
     }
@@ -66,7 +68,13 @@ class FormSchema:
         "--vae-full-precision": "Full-precision VAE decode",
         "--small-decoder": "Small VAE decoder",
         "--cfg-end": "CFG end (fraction of steps)",
+        "--ssd-stream": "Stream weights from SSD",
+        "--stream-lora": "Stream LoRA from SSD",
+        "--no-snapback": "Keep raw output (no snapback)",
     }
+
+    # Without --quantize, upstream picks a pre-quantized repo by RAM, but only for built-in models.
+    QUANTIZE_DEFAULT = "Auto (built-in: by memory)"
 
     def __init__(self):
         self._cache: dict[str, dict] = {}
@@ -164,6 +172,10 @@ class FormSchema:
             if negative in option.get("aliases", []):
                 field["negative_flag"] = negative
             return {**field, "widget": "checkbox"}
+        if flag == "--quantize":
+            # "16" is upstream's alias of bf16.
+            choices = [choice for choice in option["choices"] if choice != "16"]
+            return {**field, "widget": "select", "choices": choices, "default_label": FormSchema.QUANTIZE_DEFAULT}
         if option.get("choices"):
             return {**field, "widget": "select", "choices": option["choices"]}
         if option["type"] in ("int", "float"):

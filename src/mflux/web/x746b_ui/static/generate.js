@@ -106,7 +106,7 @@
     if (field.widget === "textarea") {
       input = el("textarea", { ...common, placeholder: field.flag === "--prompt" ? "Describe the image" : "" });
     } else if (field.widget === "select") {
-      const defaultLabel = field.default === null || field.default === undefined ? "Default" : `Default (${field.default})`;
+      const defaultLabel = field.default_label ? field.default_label : field.default === null || field.default === undefined ? "Default" : `Default (${field.default})`;
       input = el("select", common, el("option", { value: "", text: defaultLabel }), ...field.choices.map((c) => el("option", { value: c, text: c })));
     } else if (field.widget === "number") {
       input = el("input", { ...common, type: "number", step: field.type === "int" ? "1" : "any", placeholder: field.default ?? "auto" });

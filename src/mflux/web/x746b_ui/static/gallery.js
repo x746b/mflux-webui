@@ -274,7 +274,7 @@
       const rows = [["File", item.name], ["Command", web?.command]];
       if (item.source && item.source !== "web") rows.push(["Source", sourceLabel(item.source)]);
       if (metadata) {
-        for (const key of ["model", "base_model", "seed", "steps", "guidance", "width", "height", "quantize", "scheduler", "lora_paths", "lora_scales", "image_path", "image_strength", "negative_prompt", "generation_time_seconds", "mflux_version"]) {
+        for (const key of ["model", "base_model", "seed", "steps", "guidance", "width", "height", "quantize", "weights_repo", "scheduler", "lora_paths", "lora_scales", "image_path", "image_strength", "negative_prompt", "generation_time_seconds", "mflux_version"]) {
           const value = metadata[key];
           if (value !== undefined && value !== null && value !== "" && !(Array.isArray(value) && !value.length)) rows.push([key.replace(/_/g, " "), Array.isArray(value) ? value.join(", ") : String(value)]);
         }

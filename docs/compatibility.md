@@ -2,20 +2,19 @@
 
 ## Core baseline
 
-`mflux-webui-uno 0.2.4` requires `mflux>=0.24.0,<0.25.0` from PyPI. The
-lockfile resolves `mflux 0.24.0`. There is no Git source override, and wheel
+`mflux-webui-uno 0.2.5` requires `mflux>=0.25.0,<0.26.0` from PyPI. The
+lockfile resolves `mflux 0.25.0`. There is no Git source override, and wheel
 metadata declares the same registry dependency. No code or dependency is taken
 from the `x746b/mflux` fork at installation time.
 
-Upstream 0.24.0 adds FIBO 2 (`models/fibo2/`, generate and edit commands), Anima,
-MOSS-Image and Iris-3B. Iris generates in pixel space and has no VAE. FLUX 3,
-FLUX.2, Z-Image and ERNIE-Image now decode the VAE in bf16 row strips by default;
-`--vae-full-precision` restores the full-image decode by changing the VAE's mode
-when the model loads. FLUX.2 gains `--small-text-encoder` (klein-4B only) and
-`--small-decoder`; Qwen Image 2.1 and its editing command gain
-`--small-text-encoder`. The command interfaces the UI already used are unchanged
-apart from these new constructor arguments. As since 0.23, built-in models load
-from pinned Hugging Face commits; a cache from another commit needs one online run.
+Upstream 0.25.0 adds SenseNova-U1.5, DreamLite (generate and edit) and Ideogram 4.6
+(generate and edit). Built-in models load pre-quantized `mflux-community` repositories, and
+`--quantize` also takes `bf16` and `none`; without it the level follows the Mac's memory.
+Z-Image Turbo, Qwen Image 2.1 and MOSS-Image gain `--ssd-stream`, MOSS-Image `--stream-lora`,
+Iris LoRAs, and Z-Image Turbo and FLUX.2 klein-9B `--small-text-encoder`. Qwen Image 2.1
+decodes its VAE in row strips and gains `--vae-full-precision`. FLUX.2 now has a shared
+command class. The SIGTERM handling added to the CLIs is inactive outside their own `main()`,
+so the UI's server and cancellation are unaffected.
 
 mflux 0.24 requires Pillow 13 and no longer imports Pillow's private `PIL._typing`,
 which made Pillow 13.0.0 fail on Python 3.14.3 under mflux 0.23. The UI's earlier
@@ -44,6 +43,24 @@ the previous `mflux-webui` distribution.
 The package compatibility tests cover bundled assets, the renamed distribution's
 console entry point, the installed core's required files, actionable errors for
 missing or unsupported core versions, and preserved data locations.
+
+Validation of 0.2.5 against the registry `mflux 0.25.0` core:
+
+- The full automated suite: 694 tests and 19 subtests.
+- Ruff lint and formatting checks.
+- An HTTP smoke check: all twenty-four command schemas were available, and `/api/validate`
+  accepted or rejected settings for the new commands and options as expected.
+- Real 512x512 generations on an M5 Max (128 GB) with local weights, through `JobRunner` with
+  previews: Z-Image Turbo (plain, 8-bit, SSD streaming), Qwen-Image-2.1-Turbo (plain, SSD
+  streaming, full-precision VAE decode) and FLUX.2 klein-9B (8-bit), including cached reuse of
+  plain and streamed models. SSD streaming lowered the MLX peak from 31.0 to 9.3 GB (Z-Image
+  Turbo) and from 32.6 to 7.2 GB (Qwen-Image-2.1-Turbo).
+- Wheel and sdist builds, and a fresh non-editable wheel installation that resolved
+  `mflux 0.25.0` from the registry and built all twenty-four schemas.
+
+Not exercised for 0.2.5: real weights for SenseNova, DreamLite, Ideogram 4.6, Iris LoRAs and
+MOSS-Image streaming; an actual download of a pre-quantized repository (only which one is
+selected was checked); and the Playwright browser smoke test (Chromium was not installed).
 
 Validation of 0.2.4 against the registry `mflux 0.24.0` core:
 

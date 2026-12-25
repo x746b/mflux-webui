@@ -74,7 +74,7 @@ def test_reference_uploads_round_trip_in_order_and_survive_history_clear(web):
         ({"--guidance": 0.9}, "at least 1"),
         ({"--scheduler": "viggle_turbo"}, "requires --steps 6"),
         ({"--use-step-cache": True, "--use-kv-cache": False}, "needs --use-kv-cache"),
-        ({"--enhance-prompt": True}, "need at least one"),
+        ({"--verify": True}, "need at least one"),
         ({"--verify-retries": 1}, "needs --verify"),
         ({"--strength": 0.5}, "need at least one"),
     ],

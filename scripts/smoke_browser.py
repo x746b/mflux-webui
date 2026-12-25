@@ -62,7 +62,7 @@ class BrowserSmoke:
                     expect(page.locator("#form-loading")).to_be_hidden()
                     expect(page.locator("#generate")).to_be_enabled()
                     data = page.request.get(url + "/api/commands").json()
-                    assert len(data["commands"]) == 19
+                    assert len(data["commands"]) == 24
                     assert all(item["available"] for item in data["commands"])
                     for item in data["commands"]:
                         page.locator("#command").select_option(item["command"])

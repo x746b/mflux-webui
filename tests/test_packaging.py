@@ -28,15 +28,15 @@ def test_incompatible_core_has_actionable_error(monkeypatch, tmp_path):
 
 
 @pytest.mark.parametrize(
-    "installed_version", ["0.22.0", "0.23.0", "0.25.0", "1.0.0", "0.24.0rc1", "0.24.0a1", "0.24.1.dev1", "0.24.invalid"]
+    "installed_version", ["0.23.0", "0.24.0", "0.26.0", "1.0.0", "0.25.0rc1", "0.25.0a1", "0.25.1.dev1", "0.25.invalid"]
 )
 def test_incompatible_core_version_has_actionable_error(monkeypatch, installed_version):
     monkeypatch.setattr("mflux.web.x746b_ui.compat.version", lambda name: installed_version)
-    with pytest.raises(RuntimeError, match=r"requires mflux>=0\.24\.0,<0\.25\.0; found mflux"):
+    with pytest.raises(RuntimeError, match=r"requires mflux>=0\.25\.0,<0\.26\.0; found mflux"):
         CoreCompatibility.check()
 
 
-@pytest.mark.parametrize("installed_version", ["0.24.0", "0.24.1", "0.24.0.post1", "0.24.0+local.1"])
+@pytest.mark.parametrize("installed_version", ["0.25.0", "0.25.1", "0.25.0.post1", "0.25.0+local.1"])
 def test_stable_core_series_is_accepted(monkeypatch, installed_version):
     monkeypatch.setattr("mflux.web.x746b_ui.compat.version", lambda name: installed_version)
     CoreCompatibility.check()

@@ -72,7 +72,7 @@ def test_new_command_forms_follow_the_parsers(schema):
     assert moss["--bake-lora"]["default"] is False
     assert not {"--scheduler", "--uncond-skip-layers"} & moss.keys()
     iris = schema.fields_by_flag(IRIS)
-    assert not {"--lora", "--scheduler", "--vae-tiling", "--compute-precision"} & iris.keys()
+    assert not {"--scheduler", "--vae-tiling", "--compute-precision"} & iris.keys()
 
 
 def test_fibo2_edit_takes_five_references_and_a_mask_slot(schema):
@@ -238,10 +238,9 @@ def test_flux2_small_decoder_excludes_pid(web):
         invocation(web, FLUX2, {"--small-decoder": True, "--pid-decode": True}).validate()
 
 
-def test_flux2_small_text_encoder_needs_a_4b_model(web):
-    with pytest.raises(InvocationError, match="klein-4B"):
-        invocation(web, FLUX2, {"--small-text-encoder": True}, "flux2-klein-9b").validate()
-    invocation(web, FLUX2, {"--small-text-encoder": True}, "flux2-klein-base-4b").validate()
+@pytest.mark.parametrize("model", ["flux2-klein-9b", "flux2-klein-base-4b"])
+def test_flux2_small_text_encoder_works_with_4b_and_9b(web, model):
+    invocation(web, FLUX2, {"--small-text-encoder": True}, model).validate()
 
 
 def test_flux2_load_forwards_small_parts_and_full_precision_decode(web, monkeypatch):
@@ -253,7 +252,7 @@ def test_flux2_load_forwards_small_parts_and_full_precision_decode(web, monkeypa
         seen.append(kwargs)
         return SimpleNamespace(vae=SimpleNamespace(decode_mode=VAEBlockDecoder.LOW_MEMORY))
 
-    monkeypatch.setattr(importlib.import_module("mflux.models.flux2.variants"), "Flux2Klein", fake)
+    monkeypatch.setattr(importlib.import_module("mflux.models.flux2.cli.flux2_generate"), "Flux2Klein", fake)
     options = {"--small-text-encoder": True, "--small-decoder": True, "--vae-full-precision": True}
     model = ADAPTERS[FLUX2].load(validated(web, FLUX2, options))
     assert seen[0]["small_text_encoder"] is True and seen[0]["small_decoder"] is True

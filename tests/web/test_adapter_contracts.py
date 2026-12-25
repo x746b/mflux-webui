@@ -21,7 +21,10 @@ def parsed(command, *flags):
 
 
 # Parser-required inputs of commands that cannot run from a prompt alone.
-REQUIRED_FLAGS = {"mflux-generate-fibo2-edit": ("--image-paths=photo.png",)}
+REQUIRED_FLAGS = {
+    command: ("--image-paths=photo.png",)
+    for command in ("mflux-generate-fibo2-edit", "mflux-generate-dreamlite-edit", "mflux-generate-ideogram4.6-edit")
+}
 
 
 @pytest.mark.parametrize(
@@ -46,7 +49,7 @@ def test_shared_commands_delegate_without_owning_model_lifecycle(adapter, monkey
 @pytest.mark.parametrize(
     "command,module,class_name",
     [
-        ("mflux-generate-flux2", "mflux.models.flux2.variants", "Flux2Klein"),
+        ("mflux-generate-flux2", "mflux.models.flux2.cli.flux2_generate", "Flux2Klein"),
         ("mflux-generate-qwen-2.1", "mflux.models.qwen21.variants.txt2img.qwen_image_21", "QwenImage21"),
         ("mflux-generate-qwen-2.1-edit", "mflux.models.qwen21.variants.edit.qwen_image_21_edit", "QwenImage21Edit"),
         ("mflux-generate-z-image", "mflux.models.z_image.cli.z_image_generate", "ZImage"),

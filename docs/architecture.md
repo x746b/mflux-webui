@@ -4,7 +4,7 @@ The `mflux-webui-uno` distribution supplies the `mflux-webui` command, which run
 one Python server process. The browser sends JSON requests to
 FastAPI, and a dedicated worker thread calls upstream mflux to generate images.
 The UI package lives under `mflux.web.x746b_ui`; the inference implementation comes
-from the separately installed PyPI `mflux 0.24.x` dependency.
+from the separately installed PyPI `mflux 0.25.x` dependency.
 
 ## The short version
 
@@ -176,13 +176,14 @@ generates each seed, saves results, and handles cancellation at generation
 checkpoints. With `--cache-size 0`, the model is released after the job.
 
 [`adapters.py`](../src/mflux/web/x746b_ui/adapters.py) bridges each supported command
-to upstream Python APIs. Twelve of the nineteen commands use `SharedCommandAdapter`,
+to upstream Python APIs. Eighteen of the twenty-four commands use `SharedCommandAdapter`,
 delegating model loading and generation to upstream shared command specs: Qwen
 Image, Qwen Image 2.1 ControlNet, Z-Image, Z-Image Turbo, Krea 2, Krea 2 ControlNet,
-ERNIE-Image, ERNIE-Image Turbo, FIBO 2, FIBO 2 editing, Anima, and MOSS-Image. The
-remaining seven—FLUX.1, FLUX.2, FLUX 3, FLUX 3 editing, Qwen Image 2.1, Qwen Image 2.1
+ERNIE-Image, ERNIE-Image Turbo, FIBO 2, FIBO 2 editing, Anima, MOSS-Image, FLUX.2,
+SenseNova, DreamLite, DreamLite editing, Ideogram 4.6, and Ideogram 4.6 editing. The
+remaining six—FLUX.1, FLUX 3, FLUX 3 editing, Qwen Image 2.1, Qwen Image 2.1
 editing, and Iris—use explicit adapters around the relevant model APIs (upstream's
-Iris CLI has no shared command class). Iris generates in pixel space and has no VAE;
+Iris CLI has no shared command class). Iris and SenseNova generate in pixel space and have no VAE;
 the progress preview then shows the sample directly. Upstream checks that read `sys.argv` through the
 parser, such as the Qwen-Image-2.1-Turbo step, guidance and scheduler rules or the
 FIBO 2, Anima and Iris notices about options ignored without guidance, are
@@ -205,9 +206,16 @@ flags. Qwen editing has no such slot, so its `--mask-image` stays blocked.
 Options the model consumes at load time, such as the Krea 2 ControlNet strength,
 are listed in the adapter's `load_args` and become part of the model cache key. The
 load-time switches several commands share (`--small-text-encoder`, `--small-decoder`,
-`--vae-full-precision`) are keyed for every command through `ModelCacheKey.LOAD_FLAGS`.
+`--vae-full-precision`, `--ssd-stream`, `--stream-lora`) are keyed for every command through `ModelCacheKey.LOAD_FLAGS`.
 An adapter can hide parser options the UI does not run with `blocked_flags`; FIBO 2's
 `--expand-prompt` is hidden that way, since it would load FIBO-vlm beside the cached model.
+
+Since mflux 0.25, a missing or non-numeric `--quantize` selects a pre-quantized repository.
+Upstream keeps that request, and the repository it picked, in process-wide state. The web
+UI's parsers therefore set `quantize_from_cli = False`, which leaves the parsed value in the
+arguments, and `JobRunner._load` applies it on the worker thread just before loading. Otherwise
+validating one request could change the weights another job is loading. The picked repository is
+stored with the cached model and restored on reuse, so image metadata names the right one.
 
 ## Results and prompt assistance
 

@@ -8,7 +8,7 @@ namespace = true
 
 [project]
 name = "mflux-webui-uno"
-version = "0.2.4"
+version = "0.2.5"
 description = "A lightweight browser interface for mflux image generation with local and hosted prompt assistants."
 readme = "README.md"
 license = "MIT AND Apache-2.0"
@@ -16,7 +16,7 @@ license-files = ["LICENSE", "NOTICE", "licenses/*.txt"]
 requires-python = ">=3.12"
 keywords = ["mflux", "mlx", "webui", "fastapi", "apple-silicon", "image-generation"]
 dependencies = [
-    "mflux>=0.24.0,<0.25.0",
+    "mflux>=0.25.0,<0.26.0",
     "fastapi>=0.115,<1.0",
     "httpx>=0.28,<1.0",
     "itsdangerous>=2.2,<3.0",

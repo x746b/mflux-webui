@@ -1,11 +1,13 @@
 # Maintainer handover
 
-Updated 2026-11-04. This is a project history and starting point for continued
+Updated 2026-12-25. This is a project history and starting point for continued
 maintenance, not a raw conversation log. [Architecture](architecture.md) describes
 execution and [compatibility](compatibility.md) records package boundaries and checks.
 
 ## Current state
 
+- `mflux-webui-uno 0.2.5` (prepared 2026-12-25, not yet tagged or published) moves to the
+  mflux 0.25 core and adds SenseNova, DreamLite and Ideogram 4.6.
 - `mflux-webui-uno 0.2.4` (2026-11-04, tag `v0.2.4`, published on PyPI) moves to the
   mflux 0.24 core and adds FIBO 2, FIBO 2 editing, Anima, MOSS-Image, Iris and gallery
   zoom. It also brings the 0.2.3.1 MCP server to PyPI. See
@@ -34,6 +36,31 @@ execution and [compatibility](compatibility.md) records package boundaries and c
   runtime code. Preserve the published assets and tag.
 - The deployment was reported working after installation and a restart from a
   valid directory. No runtime fix was needed for the incident described below.
+
+## mflux 0.25 update on 2026-12-25 (0.2.5)
+
+The core range moved to `mflux>=0.25.0,<0.26.0`. Added commands: `mflux-generate-sensenova`,
+`mflux-generate-dreamlite`, `mflux-generate-dreamlite-edit`, `mflux-generate-ideogram4.6` and
+`mflux-generate-ideogram4.6-edit` (twenty-four in total).
+
+Decisions:
+
+- The UI follows upstream's new default: without Quantize, a built-in model loads the
+  pre-quantized repository for the Mac's memory. Upstream holds this request in process-wide
+  state, so it is applied only on the worker thread; see [architecture](architecture.md).
+- `16` is hidden from Quantize because it is an alias of `bf16`.
+- `FLUX.2` moved to `SharedCommandAdapter`, now that upstream has `Flux2Command`.
+- `--ssd-stream` and `--stream-lora` are load-time cache-key flags. Upstream rejects bad
+  combinations only while loading, so `validate_ssd_stream` repeats the checks when a request is
+  submitted. For Qwen Image 2.1 a LoRA is left unbaked with a notice, as in upstream's CLI.
+- Ideogram 4.6 editing is capped at 10 references in the UI; upstream limits their total size.
+- Plain width and height number fields now have the same 8192-pixel cap as the scale-aware ones.
+- `--models-dir` must exist: a renamed folder had left only Built-in weights to pick and started
+  a 33 GB download. `--no-downloads` turns on the Hub's offline mode and also blocks
+  `urlretrieve`, which upstream uses for Depth Pro.
+- Not added: training, and `MFLUX_QWEN21_W8A8`, which upstream reads from the environment.
+
+See [compatibility](compatibility.md) for which checks ran.
 
 ## mflux 0.24 update on 2026-11-04 (0.2.4)
 

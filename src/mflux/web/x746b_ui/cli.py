@@ -5,6 +5,7 @@ import sys
 from pathlib import Path
 
 from mflux.web.x746b_ui.compat import CoreCompatibility
+from mflux.web.x746b_ui.downloads import DownloadPolicy
 from mflux.web.x746b_ui.memory import MemoryGuard
 from mflux.web.x746b_ui.network import NetworkPolicy
 from mflux.web.x746b_ui.settings import DEFAULT_CONFIG_PATH, DEFAULT_HOST, DEFAULT_OUTPUT_DIR, DEFAULT_PORT, WebSettings
@@ -19,6 +20,7 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--output-dir", type=Path, default=DEFAULT_OUTPUT_DIR, help=f"Where generated images are written; the UI cannot write anywhere else (default: {DEFAULT_OUTPUT_DIR}).")  # fmt: off
     parser.add_argument("--models-dir", type=Path, action="append", default=[], help="Directory whose subdirectories are local model checkpoints. Repeatable.")  # fmt: off
     parser.add_argument("--lora-dir", type=Path, action="append", default=[], help="Directory searched for local .safetensors LoRAs. Repeatable.")  # fmt: off
+    parser.add_argument("--no-downloads", action="store_true", help="Never download weights, LoRAs or tokenizers: a job that needs missing files stops with an error.")  # fmt: off
     parser.add_argument("--cache-size", type=int, default=1, help="How many loaded models to keep in memory between runs (default: 1; 0 reloads every run).")  # fmt: off
     parser.add_argument("--idle-unload", type=float, default=10, metavar="MINUTES", help="Free the loaded model after this many idle minutes (default: 10; 0 keeps it loaded until another model is needed).")  # fmt: off
     parser.add_argument("--api-key", default=None, help="API key for login. Prefer MFLUX_WEB_API_KEY or --api-key-file: command lines are visible to other local users.")  # fmt: off
@@ -38,6 +40,12 @@ def build_parser() -> argparse.ArgumentParser:
 def main() -> None:
     parser = build_parser()
     args = parser.parse_args()
+    # A missing folder would list no local models and quietly leave only downloads to choose from.
+    for directory in args.models_dir:
+        if not directory.expanduser().is_dir():
+            parser.error(f"--models-dir is not an existing directory: {directory}")
+    if args.no_downloads:
+        DownloadPolicy.disable()
     try:
         CoreCompatibility.check()
     except RuntimeError as exc:
@@ -151,6 +159,8 @@ class WebCli:
         lines.append(f"  memory:  {budget:g} GB active budget, {budget / 4:g} GB buffer cache cap (--max-memory-gb)")
         lines.extend(f"  from:    {directory}" for directory in settings.models_dirs)
         lines.extend(f"  loras:   {directory}" for directory in settings.lora_dirs)
+        if DownloadPolicy.disabled:
+            lines.append("  weights: local files only (--no-downloads)")
         if settings.auth_configured or settings.require_auth:
             lines.append("  auth:    login required")
         else:

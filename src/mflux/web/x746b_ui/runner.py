@@ -13,6 +13,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from mflux.web.x746b_ui.adapters import AdapterError, ModelCacheKey
+from mflux.web.x746b_ui.downloads import DownloadPolicy
 from mflux.web.x746b_ui.invocation import Invocation, InvocationError
 from mflux.web.x746b_ui.memory import MemoryBudgetExceeded, MemoryGuard
 
@@ -415,10 +416,13 @@ class JobRunner:
                 JobRunner._release_memory()
 
     def _cached_model(self, job: Job, args):
+        from mflux.utils.generated_image import GeneratedImage
+
         key = ModelCacheKey.of(job.invocation.command, args)
         if key in self._models:
             self._models.move_to_end(key)
             job.emit("model_cached", model=ModelCacheKey.describe(key))
+            GeneratedImage.weights_repo = self._models[key]["weights_repo"]
             return self._models[key]["model"]
         while len(self._models) >= self.cache_size:
             _, evicted = self._models.popitem(last=False)
@@ -426,7 +430,11 @@ class JobRunner:
             JobRunner._release_memory()
         model = self._load(job, args, key)
         self.memory.baseline = None
-        self._models[key] = {"model": model, "tiling": getattr(model, "tiling_config", None)}
+        self._models[key] = {
+            "model": model,
+            "tiling": getattr(model, "tiling_config", None),
+            "weights_repo": GeneratedImage.weights_repo,
+        }
         return model
 
     def _uncached_model(self, job: Job, args):
@@ -452,12 +460,20 @@ class JobRunner:
         return model
 
     def _load(self, job: Job, args, key: tuple):
+        from mflux.models.common.resolution.prequantized_resolution import PrequantizedResolution
+        from mflux.utils.generated_image import GeneratedImage
+
         described = ModelCacheKey.describe(key)
         job.emit("loading", model=described)
         self._loading = described["model"] or job.invocation.command
         started = time.time()
+        # Which weights a missing or non-numeric quantize means is process-wide state upstream, and so
+        # is the repo it picked, which the image metadata records. Only this thread writes either.
+        load_args = copy.copy(args)
+        load_args.quantize = PrequantizedResolution.from_cli(args.quantize)
+        GeneratedImage.weights_repo = None
         try:
-            model = job.invocation.adapter.load(args)
+            model = job.invocation.adapter.load(load_args)
         finally:
             self._loading = None
         model.callbacks.register(WebProgressCallback(self, model, job.invocation.adapter.latent_creator()))
@@ -516,6 +532,8 @@ class JobRunner:
     def _describe_error(exc: Exception) -> str:
         from mflux.utils.exceptions import MFluxUserException
 
+        if DownloadPolicy.blocked(exc):
+            return DownloadPolicy.HINT
         if isinstance(exc, (InvocationError, AdapterError, MFluxUserException)):
             return str(exc)
         return f"{type(exc).__name__}: {exc}"

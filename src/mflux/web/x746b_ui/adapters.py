@@ -31,7 +31,11 @@ class CommandAdapter:
     blocked_flags: frozenset[str] = frozenset()
 
     def build_parser(self):
-        return importlib.import_module(self.module).build_parser()
+        parser = importlib.import_module(self.module).build_parser()
+        # Parsing would record what -q asked for in process-wide state that a load on the worker
+        # thread reads. Keep the parsed value in args instead; JobRunner applies it when it loads.
+        parser.quantize_from_cli = False
+        return parser
 
     def validate(self, args: Namespace) -> None:
         if args.guidance is None and self.default_guidance is not None:
@@ -112,6 +116,29 @@ def apply_vae_decode_options(args: Namespace, model):
     return model
 
 
+def validate_ssd_stream(args: Namespace, bake_message: str | None = None) -> None:
+    # Upstream refuses these only when the model loads. LoRA paths are not resolved while a request
+    # is validated, so their presence is read from the submitted flags.
+    has_loras = "--lora" in args.web_provided_flags
+    if getattr(args, "stream_lora", False):
+        if not args.ssd_stream:
+            raise AdapterError("Stream LoRA needs SSD streaming.")
+        if not has_loras or (args.lora_paths and len(args.lora_paths) != 1):
+            raise AdapterError("Stream LoRA takes exactly one LoRA.")
+    if not args.ssd_stream:
+        return
+    if isinstance(args.quantize, int):
+        raise AdapterError(
+            "SSD streaming cannot quantize weights while loading. Leave Quantize on its default, "
+            "or choose bf16, none or a folder that is already quantized."
+        )
+    if has_loras and args.bake_lora:
+        if bake_message is None:
+            raise AdapterError("SSD streaming cannot bake LoRAs into the weights. Turn off Bake LoRA into weights.")
+        args.bake_lora = False
+        args.web_messages.append(bake_message)
+
+
 def qwen21_config(module: str, args: Namespace):
     family = importlib.import_module(module).FAMILY_MODELS
     return CommandAdapter.restricted_config(args, "qwen-image-2.1", family)
@@ -182,73 +209,17 @@ class FluxAdapter(CommandAdapter):
         )
 
 
-class Flux2Adapter(CommandAdapter):
+class Flux2Adapter(SharedCommandAdapter):
     scheduler_choices = ("flow_match_euler_discrete",)
     command = "mflux-generate-flux2"
     module = "mflux.models.flux2.cli.flux2_generate"
+    command_class = "Flux2Command"
     latent_creator_path = "mflux.models.flux2.latent_creator.flux2_latent_creator.Flux2LatentCreator"
-    default_guidance = 1.0
 
     @property
     def builtin_models(self) -> tuple[str, ...]:
         cli = importlib.import_module(self.module)
         return (cli.DEFAULT_MODEL, *cli.FAMILY_MODELS)
-
-    def validate(self, args: Namespace) -> None:
-        super().validate(args)
-        cli = importlib.import_module(self.module)
-        model_config = self.restricted_config(args, cli.DEFAULT_MODEL, cli.FAMILY_MODELS)
-        from mflux.models.common.resolution.config_resolution import ConfigResolution
-
-        named = args.model_path is not None and args.base_model is None
-        named = (
-            named
-            and ConfigResolution.infer_family_member(args.model_path, cli.DEFAULT_MODEL, cli.FAMILY_MODELS) is not None
-        )
-        judged = args.model_path is None or args.base_model is not None or named
-        if judged and args.guidance != 1.0 and "base" not in model_config.model_name.lower():
-            raise AdapterError("Guidance other than 1.0 is only supported for FLUX.2 base models.")
-        if args.small_decoder and args.pid_decode:
-            raise AdapterError("Small VAE decoder cannot be used with PiD decode: PiD replaces the VAE decoder.")
-        from mflux.models.flux2.flux2_initializer import Flux2Initializer
-
-        if args.small_text_encoder and not Flux2Initializer.supports_small_text_encoder(model_config):
-            raise AdapterError("The small text encoder only works with FLUX.2-klein-4B / klein-base-4B.")
-        args.scheduler = "flow_match_euler_discrete"
-
-    def load(self, args: Namespace):
-        from mflux.models.flux2.variants import Flux2Klein
-
-        cli = importlib.import_module(self.module)
-        model_config = self.restricted_config(args, cli.DEFAULT_MODEL, cli.FAMILY_MODELS)
-        model = Flux2Klein(
-            model_config=model_config,
-            quantize=args.quantize,
-            model_path=args.model_path,
-            compute_precision=compute_precision(args),
-            small_text_encoder=args.small_text_encoder,
-            small_decoder=args.small_decoder,
-            **self.lora_kwargs(args),
-        )
-        return apply_vae_decode_options(args, model)
-
-    def generate(self, model, args: Namespace, seed: int, prompt: str):
-        width, height = DimensionResolver.resolve(
-            width=args.width, height=args.height, reference_image_path=args.image_path
-        )
-        return model.generate_image(
-            seed=seed,
-            prompt=prompt,
-            width=width,
-            height=height,
-            guidance=args.guidance,
-            image_path=args.image_path,
-            num_inference_steps=args.steps,
-            image_strength=args.image_strength,
-            scheduler="flow_match_euler_discrete",
-            pid_decode=args.pid_decode,
-            pid_degrade_sigma=args.pid_degrade_sigma,
-        )
 
 
 class QwenAdapter(SharedCommandAdapter):
@@ -272,18 +243,22 @@ class Qwen21Adapter(CommandAdapter):
         super().validate(args)
         validate_qwen21_turbo(args, qwen21_config(self.module, args))
         validate_viggle(args)
+        # Like upstream's CLI, which only bakes a streamed run's LoRA when asked to.
+        validate_ssd_stream(args, "With SSD streaming the LoRA stays a separate layer instead of being baked in.")
 
     def load(self, args: Namespace):
         from mflux.models.qwen21.variants.txt2img.qwen_image_21 import QwenImage21
 
-        return QwenImage21(
+        model = QwenImage21(
             quantize=args.quantize,
             model_path=args.model_path,
             model_config=qwen21_config(self.module, args),
             compute_precision=compute_precision(args),
             small_text_encoder=args.small_text_encoder,
+            ssd_stream=args.ssd_stream,
             **self.lora_kwargs(args),
         )
+        return apply_vae_decode_options(args, model)
 
 
 class Qwen21EditAdapter(CommandAdapter):
@@ -337,7 +312,7 @@ class Qwen21EditAdapter(CommandAdapter):
     def load(self, args: Namespace):
         from mflux.models.qwen21.variants.edit.qwen_image_21_edit import QwenImage21Edit
 
-        return QwenImage21Edit(
+        model = QwenImage21Edit(
             quantize=args.quantize,
             model_path=args.model_path,
             model_config=qwen21_config(self.module, args),
@@ -345,6 +320,7 @@ class Qwen21EditAdapter(CommandAdapter):
             small_text_encoder=args.small_text_encoder,
             **self.lora_kwargs(args),
         )
+        return apply_vae_decode_options(args, model)
 
     def generate(self, model, args: Namespace, seed: int, prompt: str):
         from mflux.utils.prompt_util import PromptUtil
@@ -426,6 +402,10 @@ class Qwen21ControlnetAdapter(SharedCommandAdapter):
         validate_qwen21_turbo(args, model_config)
         if args.guidance in (None, 1) and args.negative_prompt:
             args.web_messages.append("Negative prompt is ignored when guidance is 1.")
+
+    def load(self, args: Namespace):
+        # Upstream's CLI sets the decode mode after its shared load.
+        return apply_vae_decode_options(args, super().load(args))
 
 
 class Flux3Adapter(CommandAdapter):
@@ -527,6 +507,12 @@ class ZImageTurboAdapter(SharedCommandAdapter):
     command_class = "ZImageTurboCommand"
     latent_creator_path = "mflux.models.z_image.latent_creator.ZImageLatentCreator"
     builtin_models = ("z-image-turbo",)
+
+    def validate(self, args: Namespace) -> None:
+        super().validate(args)
+        validate_ssd_stream(args)
+        if args.ssd_stream and args.compute_precision is not None:
+            raise AdapterError("SSD streaming cannot be combined with a compute precision for Z-Image Turbo.")
 
 
 class Krea2Adapter(SharedCommandAdapter):
@@ -643,6 +629,14 @@ class MossImageAdapter(SharedCommandAdapter):
         cli = importlib.import_module(self.module)
         return (cli.DEFAULT_MODEL, *cli.FAMILY_MODELS)
 
+    def validate(self, args: Namespace) -> None:
+        super().validate(args)
+        validate_ssd_stream(args)
+        if args.ssd_stream:
+            for flag, reason in importlib.import_module(self.module).SSD_STREAM_IGNORED_OPTIONS.items():
+                if flag in args.web_provided_flags:
+                    args.web_messages.append(f"{flag} is ignored: {reason}")
+
 
 class IrisAdapter(CommandAdapter):
     command = "mflux-generate-iris"
@@ -664,25 +658,104 @@ class IrisAdapter(CommandAdapter):
             for flag, option in cli.CONDITIONAL_OPTIONS.items():
                 if flag in args.web_provided_flags:
                     args.web_messages.append(f"{flag} is ignored: {option['reason']}")
+        elif args.lora_paths:
+            # Only the worker has resolved LoRA files, so this notice comes with the job.
+            from mflux.models.iris.model.iris_scheduler.iris_few_step_scheduler import IrisFewStepScheduler
+
+            if IrisFewStepScheduler.from_lora_files(args.lora_paths, args.lora_scales) is not None:
+                for flag in ("--guidance", "--negative-prompt"):
+                    if flag in args.web_provided_flags:
+                        args.web_messages.append(f"{flag} is ignored: this few-step LoRA runs without CFG.")
         width, height = DimensionResolver.resolve(width=args.width, height=args.height, reference_image_path=None)
         self.latent_creator().check_size(height=height, width=width)
 
     def load(self, args: Namespace):
         from mflux.models.iris.variants import Iris
 
-        return Iris(model_config=self.iris_config(args), quantize=args.quantize, model_path=args.model_path)
+        return Iris(
+            model_config=self.iris_config(args),
+            quantize=args.quantize,
+            model_path=args.model_path,
+            **self.lora_kwargs(args),
+        )
 
     def generate(self, model, args: Namespace, seed: int, prompt: str):
         width, height = DimensionResolver.resolve(width=args.width, height=args.height, reference_image_path=None)
+        # A few-step LoRA brings its own step count unless the user set one.
+        few_step = getattr(model, "few_step", None) is not None
+        steps = None if few_step and "--steps" not in args.web_provided_flags else args.steps
         return model.generate_image(
             seed=seed,
             prompt=prompt,
             width=width,
             height=height,
-            num_inference_steps=args.steps,
+            num_inference_steps=steps,
             guidance=args.guidance,
             negative_prompt=args.negative_prompt,
         )
+
+
+class SenseNovaAdapter(SharedCommandAdapter):
+    command = "mflux-generate-sensenova"
+    module = "mflux.models.sensenova.cli.sensenova_generate"
+    command_class = "SenseNovaCommand"
+    latent_creator_path = "mflux.models.sensenova.latent_creator.sensenova_latent_creator.SenseNovaLatentCreator"
+    builtin_models = ("sensenova-u1.5",)
+    dimension_step = 32
+
+
+class DreamLiteAdapter(SharedCommandAdapter):
+    command = "mflux-generate-dreamlite"
+    module = "mflux.models.dreamlite.cli.dreamlite_generate"
+    command_class = "DreamLiteCommand"
+    latent_creator_path = "mflux.models.dreamlite.latent_creator.dreamlite_latent_creator.DreamLiteLatentCreator"
+    builtin_models = ("dreamlite", "dreamlite-mobile")
+    dimension_step = 32
+
+    def validate(self, args: Namespace) -> None:
+        # Mirrors upstream's warnings, which test sys.argv for the options the user typed.
+        cli = importlib.import_module(self.module)
+        model_config = self.core_command().validate(args)
+        if not model_config.supports_guidance and "--guidance" in args.web_provided_flags:
+            args.web_messages.append("Guidance is ignored: DreamLite-mobile is distilled to run without it.")
+        if not model_config.supports_guidance or (args.guidance is not None and args.guidance <= 1.0):
+            for flag, option in cli.CONDITIONAL_OPTIONS.items():
+                if flag in args.web_provided_flags:
+                    args.web_messages.append(f"{flag} is ignored at guidance 1.0: {option['reason']}")
+
+
+class DreamLiteEditAdapter(DreamLiteAdapter):
+    command = "mflux-generate-dreamlite-edit"
+    module = "mflux.models.dreamlite.cli.dreamlite_edit_generate"
+    command_class = "DreamLiteEditCommand"
+    max_references = 1
+    reference_hint = "The edit runs on a 1024×1024 copy and is saved at the image's own size unless you set one."
+
+
+class Ideogram46Adapter(SharedCommandAdapter):
+    command = "mflux-generate-ideogram4.6"
+    module = "mflux.models.ideogram4_6.cli.ideogram4_6_generate"
+    command_class = "Ideogram46Command"
+    latent_creator_path = "mflux.models.ideogram4_6.latent_creator.Ideogram46LatentCreator"
+    builtin_models = ("ideogram-4.6-dev",)
+
+
+class Ideogram46EditAdapter(Ideogram46Adapter):
+    command = "mflux-generate-ideogram4.6-edit"
+    module = "mflux.models.ideogram4_6.cli.ideogram4_6_edit_generate"
+    command_class = "Ideogram46EditCommand"
+    # Upstream limits the references by their total size (about 20 images of 1024x1024), not by count.
+    max_references = 10
+    reference_hint = (
+        "Refer to them as “image 1”, “image 2”, etc. in your prompt. "
+        "Leave width and height on auto to follow the first image."
+    )
+
+    def validate(self, args: Namespace) -> None:
+        # Upstream tests sys.argv for this pair.
+        if len(args.web_provided_flags & {"--width", "--height"}) == 1:
+            raise AdapterError("Set both width and height, or neither.")
+        super().validate(args)
 
 
 ADAPTERS: dict[str, CommandAdapter] = {
@@ -707,12 +780,17 @@ ADAPTERS: dict[str, CommandAdapter] = {
         AnimaAdapter(),
         MossImageAdapter(),
         IrisAdapter(),
+        SenseNovaAdapter(),
+        DreamLiteAdapter(),
+        DreamLiteEditAdapter(),
+        Ideogram46Adapter(),
+        Ideogram46EditAdapter(),
     )
 }
 
 
 class ModelCacheKey:
-    LOAD_FLAGS = ("small_text_encoder", "small_decoder", "vae_full_precision")
+    LOAD_FLAGS = ("small_text_encoder", "small_decoder", "vae_full_precision", "ssd_stream", "stream_lora")
 
     @staticmethod
     def of(command: str, args: Namespace) -> tuple:
