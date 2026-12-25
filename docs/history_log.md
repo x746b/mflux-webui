@@ -37,6 +37,15 @@ execution and [compatibility](compatibility.md) records package boundaries and c
 - The deployment was reported working after installation and a restart from a
   valid directory. No runtime fix was needed for the incident described below.
 
+## Releasing
+
+Update the version in `pyproject.toml` and `uv.lock`, optionally write `docs/releases/vX.Y.Z.md`,
+commit, then push the tag `vX.Y.Z`. [`release.yml`](../.github/workflows/release.yml) checks that
+the tag matches the version, builds the wheel and source archive, and creates the GitHub release
+with SHA-256 checksums. Without a notes file, GitHub generates the notes. It does not run the
+tests (they need Apple Silicon) or publish to PyPI. For PyPI, upload the files attached to the
+release so both places carry the same ones. Running the workflow by hand only rehearses the build.
+
 ## mflux 0.25 update on 2026-12-25 (0.2.5)
 
 The core range moved to `mflux>=0.25.0,<0.26.0`. Added commands: `mflux-generate-sensenova`,

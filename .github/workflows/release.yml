@@ -1,0 +1,65 @@
+name: Release
+
+# Pushing a version tag (v0.2.6 or v0.2.6.1) creates the GitHub release.
+# A manual run is a rehearsal: it builds and checks an existing tag, but releases nothing.
+on:
+  push:
+    tags:
+      - "v[0-9]+.[0-9]+.[0-9]+"
+      - "v[0-9]+.[0-9]+.[0-9]+.[0-9]+"
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Existing tag to build and check
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    env:
+      TAG: ${{ inputs.tag || github.ref_name }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: refs/tags/${{ inputs.tag || github.ref_name }}
+          persist-credentials: false
+
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          enable-cache: false
+
+      - name: Check that the tag matches the package version
+        run: |
+          version=$(uv version --short --frozen)
+          if [ "$TAG" != "v$version" ]; then
+            echo "::error::Tag $TAG does not match version $version in pyproject.toml"
+            exit 1
+          fi
+
+      - name: Build
+        run: |
+          uv build --out-dir dist
+          cd dist
+          sha256sum -- *.whl *.tar.gz | tee SHA256SUMS
+
+      - name: Create the GitHub release
+        if: github.event_name == 'push'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          # Written notes if the tag has them, otherwise GitHub's generated list of changes.
+          notes="docs/releases/$TAG.md"
+          if [ -f "$notes" ]; then
+            args=(--notes-file "$notes")
+          else
+            args=(--generate-notes)
+          fi
+          gh release create "$TAG" --verify-tag --title "mflux-webui-uno ${TAG#v}" "${args[@]}" \
+            dist/*.whl dist/*.tar.gz dist/SHA256SUMS
