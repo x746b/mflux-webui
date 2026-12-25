@@ -6,7 +6,7 @@ execution and [compatibility](compatibility.md) records package boundaries and c
 
 ## Current state
 
-- `mflux-webui-uno 0.2.5` (prepared 2026-12-25, not yet tagged or published) moves to the
+- `mflux-webui-uno 0.2.5` (2026-12-25, tag `v0.2.5`, published on PyPI) moves to the
   mflux 0.25 core and adds SenseNova, DreamLite and Ideogram 4.6.
 - `mflux-webui-uno 0.2.4` (2026-11-04, tag `v0.2.4`, published on PyPI) moves to the
   mflux 0.24 core and adds FIBO 2, FIBO 2 editing, Anima, MOSS-Image, Iris and gallery
