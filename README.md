@@ -1,6 +1,6 @@
 # mflux-webui
 
-[![PyPI](https://img.shields.io/pypi/v/mflux-webui-uno)](https://pypi.org/project/mflux-webui-uno/) [![Python](https://img.shields.io/pypi/pyversions/mflux-webui-uno?label=python)](https://github.com/x746b/mflux-webui/blob/main/pyproject.toml) [![Release](https://img.shields.io/github/v/release/x746b/mflux-webui)](https://github.com/x746b/mflux-webui/releases)
+[![PyPI](https://img.shields.io/pypi/v/mflux-webui-uno)](https://pypi.org/project/mflux-webui-uno/) [![Python](https://img.shields.io/python/required-version-toml?tomlFilePath=https%3A%2F%2Fraw.githubusercontent.com%2Fx746b%2Fmflux-webui%2Fmain%2Fpyproject.toml)](https://github.com/x746b/mflux-webui/blob/main/pyproject.toml) [![Release](https://img.shields.io/github/v/release/x746b/mflux-webui)](https://github.com/x746b/mflux-webui/releases)
 
 **Generate and edit images on your Mac, from your browser.** A local web UI for [mflux](https://github.com/mflux-community/mflux): pick a model, write a prompt, press **Generate**.
 
